@@ -11,6 +11,19 @@ const COMBO_WINDOW_WIDTH = 120;
 const ICON_SCALE = 1.7 * SPRITE_SCALE;
 const CORE_BAR_WIDTH = 600;
 const CORE_BAR_HEIGHT = 10;
+/**
+ * The combo text takes the next of these each time the combo passes a multiple of 10, and
+ * stays on the last. The colours are the crystal colours of SPEC section 7.
+ */
+const COMBO_TINTS = [
+  palette.uiText,
+  palette.accent,
+  palette.shards,
+  palette.gold,
+  palette.blast,
+  0xff4d7a,
+  0xb57bff,
+];
 
 /** The HUD strip: shards on the left, combo in the centre, the timer bar along the bottom. */
 export class Hud {
@@ -36,6 +49,9 @@ export class Hud {
   private shownWarning = false;
   private shownCorePercent = -1;
   private pop = 0;
+  /** 1 right after the combo passes a multiple of 10, falling to 0. */
+  private comboPulse = 0;
+  private shownTier = 0;
   /** 1 right after Overtime adds time, falling to 0. */
   private overtime = 0;
   private clock = 0;
@@ -157,6 +173,11 @@ export class Hud {
     this.overtime = 1;
   }
 
+  /** The combo passed a multiple of 10: the combo text pulses and takes the next tint. */
+  comboMilestone(): void {
+    this.comboPulse = 1;
+  }
+
   /** The counter jumps a little when a piece is collected. */
   popShards(): void {
     this.pop = 1;
@@ -184,7 +205,17 @@ export class Hud {
     // so the size follows the share of the way there and tops out the same at any level.
     const span = state.stats.comboMaxMult - 1;
     const share = span > 0 ? Math.min((state.combo * balance.combo.step) / span, 1) : 0;
-    this.comboText.setScale(1 + 0.45 * share).setAlpha(active ? 1 : 0.35);
+    this.comboPulse = Math.max(0, this.comboPulse - dt * 4);
+    this.comboText
+      .setScale((1 + 0.45 * share) * (1 + 0.4 * this.comboPulse))
+      .setAlpha(active ? 1 : 0.35);
+    // The tint follows the combo itself, so it drops back the moment the combo resets.
+    const tier = Math.min(Math.floor(state.combo / 10), COMBO_TINTS.length - 1);
+    if (tier !== this.shownTier) {
+      this.shownTier = tier;
+      this.comboText.setTint(COMBO_TINTS[tier]);
+      this.comboLabel.setTint(COMBO_TINTS[tier]);
+    }
     this.comboLabel.setAlpha(active ? 0.8 : 0.35);
     this.comboWindow
       .setVisible(active)

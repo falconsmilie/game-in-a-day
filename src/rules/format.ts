@@ -22,3 +22,15 @@ export function formatNumber(value: number): string {
   const truncated = Math.floor(n / (unit / factor)) / factor;
   return truncated.toFixed(digits) + SUFFIXES[tier];
 }
+
+/**
+ * A damage number: 0.5 -> "0.5", 3 -> "3", 12.7 -> "12", 1234 -> "1.23k". Small hits keep
+ * one decimal, because half a point of damage is common early on. Rounded down, like
+ * every other number.
+ */
+export function formatDamage(value: number): string {
+  if (!(value > 0)) return '0';
+  if (value >= 10) return formatNumber(value);
+  const tenths = Math.floor(value * 10 + 1e-9);
+  return tenths % 10 === 0 ? String(tenths / 10) : (tenths / 10).toFixed(1);
+}

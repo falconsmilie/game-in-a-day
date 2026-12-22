@@ -136,15 +136,52 @@ export const balance = {
   },
   /** View-side feedback values. The rules never read these. */
   feel: {
+    /** Screen shake, in game pixels. */
     shatterShake: 5,
     blastShake: 5,
+    coreBreakShake: 14,
     shakeSeconds: 0.09,
+    /** A hit crystal turns white for this long, and dips to `squashScale` and back. */
     hitFlashSeconds: 0.06,
+    squashSeconds: 0.1,
+    squashScale: 0.9,
     pulseRingSeconds: 0.18,
     blastRingSeconds: 0.3,
+    shockRingSeconds: 0.18,
+    /** Chain Lightning arcs and drone shots stay on screen this long. */
+    boltSeconds: 0.08,
     shatterParticlesMin: 8,
     shatterParticlesMax: 14,
+    gildedSparkles: 10,
+    coreBreakParticles: 240,
+    /** A hit shows a damage number when it crits or takes this share of the crystal's max HP. */
+    damageNumberShare: 0.1,
+    damageNumberSeconds: 0.6,
+    /** The Core explosion plays for this long, slowed to `coreBreakSlowScale`, before the Win screen. */
+    coreBreakSeconds: 1.5,
+    coreBreakSlowScale: 0.3,
+    /** The shatter sound rises one semitone per this many combo, up to the cap. */
+    pitchComboStep: 5,
+    pitchMaxSemitones: 12,
     masterVolume: 0.5,
+    /** Loudness of each sound, before the master volume. The sounds are in `src/audio/sounds.ts`. */
+    volumes: {
+      tick: 0.15,
+      hit: 0.35,
+      crit: 0.45,
+      shatter: 0.6,
+      blast: 0.8,
+      zap: 0.3,
+      collect: 0.4,
+      chime: 0.45,
+      ping: 0.4,
+      warn: 0.4,
+      timeup: 0.5,
+      buy: 0.45,
+      deny: 0.5,
+      knock: 0.7,
+      coreBreak: 0.9,
+    },
   },
 };
 

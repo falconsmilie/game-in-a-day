@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
+import { chimeRate, shatterRate } from '../audio/pitch';
 import { playSound, resumeAudio, toggleMuted } from '../audio/sfx';
 import { balance } from '../rules/balance';
-import { CRYSTAL_KINDS } from '../rules/crystals';
+import { CRYSTAL_KINDS, kindIndex } from '../rules/crystals';
 import { bankRun, type RunSummary } from '../rules/game';
 import {
   createRun,
@@ -16,7 +17,7 @@ import { deriveStats } from '../rules/stats';
 import { session } from '../session';
 import { game, saveGame } from '../store';
 import { fitScene, renderScale } from '../view/display';
-import { FieldView } from '../view/fieldView';
+import { coreCrackStage, FieldView } from '../view/fieldView';
 import { Hud } from '../view/hud';
 import { palette } from '../view/palette';
 
@@ -24,11 +25,10 @@ import { palette } from '../view/palette';
 const MAX_DT = 1 / 30;
 /** Shortest pause between time-up and the Results overlay, even with nothing to sweep. */
 const MIN_END_SECONDS = 0.35;
-/** How long the Core explosion plays before the Win screen (SPEC section 6). */
-const CORE_BREAK_SECONDS = 1.5;
-const CORE_BREAK_SHAKE = 14;
-/** Chain Lightning arcs and drone shots stay on screen this long (SPEC section 8). */
-const BOLT_SECONDS = 0.08;
+/** The slow motion of the Core explosion eases back to full speed over this last share of it. */
+const CORE_BREAK_EASE = 0.4;
+const GILDED = kindIndex('gilded');
+const CORE = kindIndex('core');
 
 /** The arcade loop. Steps the rules, then turns their events into pictures. */
 export class RunScene extends Phaser.Scene {
@@ -45,6 +45,8 @@ export class RunScene extends Phaser.Scene {
   /** Set once the finished run has been added to the bank. */
   private summary: RunSummary | null = null;
   private shownMuted = false;
+  /** Cracks the Core shows so far this run, to tell when it gains one. */
+  private coreStage = 0;
 
   constructor() {
     super('Run');
@@ -57,6 +59,7 @@ export class RunScene extends Phaser.Scene {
     this.endClock = 0;
     this.resultsShown = false;
     this.summary = null;
+    this.coreStage = 0;
 
     // Two cameras, so screen shake moves the field and leaves the HUD readable.
     const world = this.add.layer();
@@ -99,6 +102,11 @@ export class RunScene extends Phaser.Scene {
   /** The live run, for the debug hook. */
   getRunState(): RunState {
     return this.state;
+  }
+
+  /** What is on screen right now that the rules do not know about, for the debug hook. */
+  getViewCounts(): { particles: number; damageNumbers: number } {
+    return { particles: this.field.particleCount, damageNumbers: this.field.numberCount };
   }
 
   /** Re-reads the balance table and the upgrade levels into the live run. */
@@ -167,7 +175,11 @@ export class RunScene extends Phaser.Scene {
       saveGame();
     }
 
-    this.field.update(state, frame, this.pointerInput.x, this.pointerInput.y);
+    // After the Core breaks, the field plays on in slow motion (SPEC section 6). The run
+    // itself is over, so this only slows what is drawn.
+    const viewScale = this.summary?.coreBroken ? this.coreBreakScale() : 1;
+    this.field.setTimeScale(viewScale);
+    this.field.update(state, frame * viewScale, this.pointerInput.x, this.pointerInput.y);
 
     // During the sweep the counter climbs as the pieces arrive.
     const pending = state.ended ? state.sweptShards * (1 - this.field.sweepProgress) : 0;
@@ -177,7 +189,7 @@ export class RunScene extends Phaser.Scene {
       this.endClock += frame;
       if (this.summary.coreBroken) {
         // A win skips Results: the explosion plays out, then the Win screen takes over.
-        if (this.endClock >= CORE_BREAK_SECONDS) {
+        if (this.endClock >= balance.feel.coreBreakSeconds) {
           this.resultsShown = true;
           this.scene.start('Win');
         }
@@ -188,81 +200,155 @@ export class RunScene extends Phaser.Scene {
     }
   }
 
-  /** Turns the events of one rule step into sprites, rings, particles, shake and sound. */
+  /** How fast the view plays during the Core explosion: slow, then easing back to 1. */
+  private coreBreakScale(): number {
+    const feel = balance.feel;
+    const easeFrom = feel.coreBreakSeconds * (1 - CORE_BREAK_EASE);
+    if (this.endClock <= easeFrom) return feel.coreBreakSlowScale;
+    const t = Math.min((this.endClock - easeFrom) / (feel.coreBreakSeconds - easeFrom), 1);
+    return feel.coreBreakSlowScale + (1 - feel.coreBreakSlowScale) * t;
+  }
+
+  /** Shakes the playfield by `pixels`, unless the player has turned screen shake off. */
+  private shakeField(pixels: number): void {
+    if (pixels <= 0 || !game.settings.shake) return;
+    // Camera shake takes a fraction of the view per axis; this makes it whole pixels.
+    this.shake.set(pixels / balance.field.width, pixels / balance.field.height);
+    this.cameras.main.shake(balance.feel.shakeSeconds * 1000, this.shake, true);
+  }
+
+  /**
+   * Turns the events of one rule step into sprites, rings, particles, shake and sound: one
+   * case per row of the feel list (SPEC section 8).
+   */
   private present(events: RunEvents): void {
     const feel = balance.feel;
-    const low = this.field.lowQuality;
+    const state = this.state;
+    const field = this.field;
+    const low = field.lowQuality;
+    const cursorX = this.pointerInput.x;
+    const cursorY = this.pointerInput.y;
     let shakePx = 0;
+    // A step can hold many events of one kind. Each sound plays once per step at most, so
+    // these collect what happened and the sounds follow the loop.
+    let pulseHit = false;
+    let pulseMissed = false;
+    let crit = false;
+    let coreHit = false;
+    let arced = false;
+    let blasted = false;
+    let collected = false;
+    let shatterCombo = 0;
+    let milestone = 0;
+
     for (let i = 0; i < events.count; i++) {
       const e = events.items[i];
       switch (e.type) {
         case EventType.Spawn:
-          this.field.showCrystal(e.slot, e.kind, this.state.crystals[e.slot].id, e.x, e.y);
+          field.showCrystal(e.slot, e.kind, state.crystals[e.slot].id, e.x, e.y);
+          if (e.kind === GILDED) {
+            field.sparkle(e.x, e.y, CRYSTAL_KINDS[e.kind].color);
+            playSound('ping');
+          }
           break;
         case EventType.Pulse:
           // A giant pulse (crit set) draws a heavier ring at its larger radius.
-          this.field.ring(e.x, e.y, e.value, feel.pulseRingSeconds, palette.accent, e.crit ? 6 : 3);
-          // One click per pulse that connects, not one per crystal.
-          if (e.count > 0) playSound('hit');
+          field.ring(e.x, e.y, e.value, feel.pulseRingSeconds, palette.accent, e.crit ? 6 : 3);
+          if (e.count > 0) pulseHit = true;
+          else pulseMissed = true;
           break;
-        case EventType.Hit:
-          this.field.hitCrystal(e.slot);
+        case EventType.Hit: {
+          field.hitCrystal(e.slot);
+          const def = CRYSTAL_KINDS[e.kind];
+          if (e.crit) crit = true;
+          if (e.crit || e.value >= def.hp * feel.damageNumberShare) {
+            field.damageNumber(e.x, e.y - def.radius * 0.6, e.value, e.crit);
+          }
+          if (e.kind === CORE) {
+            coreHit = true;
+            const stage = coreCrackStage(state.crystals[e.slot].hp, def.hp);
+            if (stage > this.coreStage && !state.coreBroken) {
+              this.coreStage = stage;
+              field.coreCrack(e.x, e.y, def.color, def.radius);
+              shakePx = Math.max(shakePx, feel.blastShake);
+            }
+          }
           break;
+        }
         case EventType.Arc:
-          this.field.bolt(
-            this.pointerInput.x,
-            this.pointerInput.y,
-            e.x,
-            e.y,
-            palette.accent,
-            BOLT_SECONDS,
-          );
+          field.arc(cursorX, cursorY, e.x, e.y, palette.accent, feel.boltSeconds);
+          arced = true;
           break;
         case EventType.DroneHit:
-          this.field.droneShot(e.count, e.x, e.y, BOLT_SECONDS);
+          field.droneShot(e.count, e.x, e.y, feel.boltSeconds);
           break;
         case EventType.Shatter:
-          this.field.hideCrystal(e.slot);
-          this.field.burst(e.x, e.y, CRYSTAL_KINDS[e.kind].color);
+          field.shatter(e.slot, e.kind, e.x, e.y);
           shakePx = Math.max(shakePx, feel.shatterShake);
-          playSound('shatter');
+          shatterCombo = Math.max(shatterCombo, e.count);
           break;
         case EventType.Blast:
-          this.field.ring(e.x, e.y, e.value, feel.blastRingSeconds, palette.blast, 5);
+          field.ring(e.x, e.y, e.value, feel.blastRingSeconds, palette.blast, 5);
+          field.flare(e.x, e.y, e.value, feel.blastRingSeconds, palette.blast, 0.6);
           shakePx = Math.max(shakePx, feel.blastShake);
+          blasted = true;
           break;
         case EventType.Shock:
           // A thin ring per shatter gets busy on a full field, so Low quality skips it.
-          if (!low) this.field.ring(e.x, e.y, e.value, feel.pulseRingSeconds, palette.uiText, 1.5);
+          if (!low) field.ring(e.x, e.y, e.value, feel.shockRingSeconds, palette.uiText, 1.5);
           break;
         case EventType.Expire:
-          this.field.hideCrystal(e.slot);
+          field.hideCrystal(e.slot);
           break;
         case EventType.Overtime:
           this.hud.showOvertime();
           break;
-        case EventType.CoreBreak:
-          this.field.hideCrystal(e.slot);
-          this.field.coreBreak(e.x, e.y, CRYSTAL_KINDS[e.kind].color);
-          this.cameras.main.flash(500, 255, 255, 255);
-          shakePx = Math.max(shakePx, CORE_BREAK_SHAKE);
-          playSound('shatter');
+        case EventType.ComboMilestone:
+          this.hud.comboMilestone();
+          milestone = Math.max(milestone, e.count);
           break;
+        case EventType.TimeWarning:
+          // The red, pulsing timer bar is drawn by the HUD from the time left.
+          playSound('warn');
+          break;
+        case EventType.CoreBreak: {
+          const def = CRYSTAL_KINDS[e.kind];
+          field.hideCrystal(e.slot);
+          field.coreBreak(e.x, e.y, def.color, def.radius);
+          // Every camera flashes, so the HUD strip goes white with the field.
+          for (const camera of this.cameras.cameras) camera.flash(600, 255, 255, 255);
+          shakePx = Math.max(shakePx, feel.coreBreakShake);
+          playSound('coreBreak');
+          break;
+        }
         case EventType.Collect:
           this.hud.popShards();
-          playSound('collect');
+          collected = true;
           break;
         case EventType.TimeUp:
-          this.field.beginSweep(this.hud.counterX, this.hud.counterY);
+          field.beginSweep(this.hud.counterX, this.hud.counterY, !state.coreBroken);
+          // A Core break has its own, longer sound.
+          if (!state.coreBroken) playSound('timeup');
           break;
         default:
           break;
       }
     }
-    if (shakePx > 0 && game.settings.shake) {
-      // Camera shake takes a fraction of the view per axis; this makes it whole pixels.
-      this.shake.set(shakePx / balance.field.width, shakePx / balance.field.height);
-      this.cameras.main.shake(feel.shakeSeconds * 1000, this.shake, true);
+
+    // One click per pulse that connects, not one per crystal; a crit makes it the higher
+    // click. A pulse that hits nothing gets the soft tick instead.
+    if (crit) playSound('crit');
+    else if (pulseHit) playSound('hit');
+    else if (pulseMissed) playSound('tick');
+    if (coreHit) playSound('knock');
+    if (arced) playSound('zap');
+    if (blasted) playSound('blast');
+    if (shatterCombo > 0) playSound('shatter', shatterRate(shatterCombo));
+    if (milestone > 0) playSound('chime', chimeRate(milestone));
+    if (collected) {
+      field.flare(cursorX, cursorY, 34, 0.14, palette.shards, 0.5);
+      playSound('collect');
     }
+    this.shakeField(shakePx);
   }
 }

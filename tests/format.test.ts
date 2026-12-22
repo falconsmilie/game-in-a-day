@@ -1,5 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { formatNumber } from '../src/rules/format';
+import { formatDamage, formatNumber } from '../src/rules/format';
+
+describe('formatDamage', () => {
+  it('keeps one decimal for small hits and drops a trailing zero', () => {
+    expect(formatDamage(0.5)).toBe('0.5');
+    expect(formatDamage(0.2)).toBe('0.2');
+    expect(formatDamage(1)).toBe('1');
+    expect(formatDamage(3)).toBe('3');
+    expect(formatDamage(7.56)).toBe('7.5');
+    expect(formatDamage(0.3)).toBe('0.3');
+  });
+
+  it('shows whole numbers from 10 and compact numbers from 1000', () => {
+    expect(formatDamage(12.7)).toBe('12');
+    expect(formatDamage(999.9)).toBe('999');
+    expect(formatDamage(1234)).toBe('1.23k');
+    expect(formatDamage(75000)).toBe('75.0k');
+  });
+
+  it('never shows a negative or broken number', () => {
+    expect(formatDamage(0)).toBe('0');
+    expect(formatDamage(-4)).toBe('0');
+    expect(formatDamage(Number.NaN)).toBe('0');
+  });
+});
 
 describe('formatNumber', () => {
   it('leaves numbers under 1000 alone', () => {

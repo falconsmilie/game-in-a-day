@@ -234,9 +234,9 @@ Each event needs every item in its row. This list is the acceptance checklist fo
 | Purchase | Node pops, a line of light runs to it, bank counts down | Confirm tone |
 | Cannot afford | Node shakes | Dull thud |
 | Core hit | Core flashes, cracks grow at thresholds | Deep knock |
-| Core breaks | Full-screen flash, 200+ particles, slow motion | Long shatter |
+| Core breaks | Full-screen flash, 200+ particles, shake of 14 px, slow motion (30% speed, easing back over the 1.5 s) | Long shatter |
 
-Rules for all feedback: at most one shatter sound per 40 ms; screen shake respects the setting; damage numbers show only for crits and for hits of 10% or more of a crystal's max HP.
+Rules for all feedback: at most one shatter sound per 40 ms; screen shake respects the setting; damage numbers show only for crits and for hits of 10% or more of a crystal's max HP. Every sound plays at most once per simulation step: one pulse makes one click, however many crystals it hits.
 
 ## 9. Audio
 

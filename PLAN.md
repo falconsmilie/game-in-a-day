@@ -8,7 +8,7 @@ Four milestones, each on its own branch, each ending at a gate where Shane plays
 |---|---|---|---|
 | 1 | Scaffold and core toy | `m1-core-toy` | Accepted |
 | 2 | Meta loop and content | `m2-meta-content` | Accepted |
-| 3 | Feel and look | `m3-feel-look` | In progress (first task only; waiting for kickoff) |
+| 3 | Feel and look | `m3-feel-look` | In progress |
 | 4 | Balance, performance, ship | `m4-ship` | Not started |
 
 States: Not started, In progress, At gate, Changes requested, Accepted.
@@ -201,7 +201,7 @@ _Agent fills this in, then stops._
 ### Tasks
 
 - [x] Draw at the window's size on High quality, 1280x720 on Low (SPEC section 3): a render scale from the window and the Quality setting, cameras zoomed so positions stay 1280x720, textures and text made at the larger size, pointer positions converted. Added from the Gate B question; done ahead of the Milestone 3 kickoff.
-- [ ] Every row of the feel list in SPEC section 8, with the shared rules under it.
+- [x] Every row of the feel list in SPEC section 8, with the shared rules under it.
 - [ ] Final crystal textures, glow sprites and palette from SPEC section 7.
 - [ ] Camera bloom with the WebGL guard, tied to the Quality setting.
 - [ ] Fonts through Fontsource. HUD, Results, Tree, Title, Win and pause screens laid out and styled.
@@ -339,6 +339,16 @@ Never cut: the feel list for hit, shatter and collect; saving; the Core and the 
 | 2026-12-22 | M3: generated textures are drawn at twice their game size (`TEXTURE_SCALE`) and shown at half scale, at every render scale | Drawn once at boot, they stay sharp up to the cap without being redrawn when the window changes. The largest, the Core, is 510x510 pixels |
 | 2026-12-22 | M3: the `AGENTS.md` rule "Set `width: 1280` and `height: 720` explicitly, and position from `this.scale.width`" is replaced by a rule to lay out from `balance.field`, convert pointer positions, call `fitScene`, and draw textures at `TEXTURE_SCALE` | The old rule cannot hold once the canvas is larger than the layout. Shane chose the option knowing it touched this rule |
 | 2026-12-22 | M3: frame time by canvas size, late-game upgrades, pointer sweeping for 10 s, in headless Chromium on software WebGL (SwiftShader): 17.1 ms mean at 1280x720, 30.6 ms at 1920x1080, 51.4 ms at 2560x1440 | Software rendering pays for every pixel on the CPU, so this shows the cost grows with the canvas, not what a real GPU does. Until the automatic switch to Low exists (a Milestone 4 task), a slow machine in a large window has to be set to Low by hand in the pause overlay |
+| 2026-12-22 | M3 kickoff: work continues on the existing `m3-feel-look` branch. It was already at the same commit as local `main` (`4e0677d`), so this is the branch from `main` the kickoff asks for | The branch was made for the render-size task before the kickoff. `main` held all of Milestone 2 plus that task. `origin/main` is two commits behind local `main`; the agent does not push |
+| 2026-12-22 | M3: each sound plays at most once per rule step. A pulse makes one sound: the crit click if any hit crit, else the hit click, else the soft tick when it hit nothing. The shatter sound takes the highest combo of the step for its pitch | A late-game step holds dozens of hits and shatters. One click per crystal would be noise, and SPEC 8 already asks for at most one shatter sound per 40 ms |
+| 2026-12-22 | M3: the combo chime climbs a major scale, one note per 10 combo, and tops out an octave up at combo 80 | "Rising chime". Scale notes stay in tune with each other where plain semitone steps would not |
+| 2026-12-22 | M3: damage numbers are BitmapText from a font drawn at boot out of the number font (digits, `.`, `k`, `M`, `B`, `T`), white and gold, with a dark outline. A crit that finds all 40 in use takes the oldest ordinary number; an ordinary hit is dropped. `formatDamage` keeps one decimal under 10 (0.5, 2.5) | A Text redraws a canvas and uploads a texture on every change; one late-game pulse can ask for 30 numbers. Half a point of damage is common early (arcs and drones deal 50%) |
+| 2026-12-22 | M3: a Chain Lightning arc is one of three jagged line textures, stretched and turned from the cursor to the target, mirrored at random. A drone shot is a straight one | Nothing is built per arc, so a full field of arcs allocates nothing. Three shapes, mirrored and stretched to different lengths, do not look stamped |
+| 2026-12-22 | M3: a pulled shard piece turns to the cursor and stretches with its speed, up to four times its length. A pickup flashes a small glow at the cursor | "Piece streaks into the cursor" without a trail of extra sprites |
+| 2026-12-22 | M3: when the Core loses a quarter of its HP it throws 24 chips, glows, sends out a ring and shakes the screen by the blast amount, as well as gaining the crack | "Cracks grow at thresholds" should be noticed in the middle of a busy field |
+| 2026-12-22 | M3: Core break. Every camera flashes white for 600 ms, the field shakes 14 px, 240 particles go out in one large blast and four smaller ones, and the field plays at 30% speed, easing back to full speed over the last 40% of the 1.5 s. The field is not dimmed as it is at time-up. Numbers are in `balance.feel` (SPEC 8 updated) | SPEC 6 makes the slow motion view only: the run has already ended, so only what is drawn is slowed. A dimmed field would shade the explosion |
+| 2026-12-22 | M3: the particle cap of 600 is split between three emitters: 400 shatter sparks, 60 sparkles, 140 for the Core explosion | One emitter can only have one speed and life range; the three effects need different ones. The split keeps the total at the SPEC 13 cap |
+| 2026-12-22 | M3: on the Tree, the bank counts toward its new value at 9 times the remaining gap per second (about a third of a second), and a light runs from each requirement, or from the hub, to the bought node in 220 ms | "A line of light runs to it, bank counts down" |
 
 ## Questions for Shane
 

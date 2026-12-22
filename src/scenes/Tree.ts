@@ -30,8 +30,13 @@ const TOOLTIP_PAD = 12;
 const PIP_WIDTH = 8;
 const PIP_HEIGHT = 6;
 const PIP_GAP = 2;
+/** Lights that run along a link to a node when it is bought. */
+const RUNNER_POOL = 8;
+const RUNNER_SECONDS = 0.22;
+/** The bank closes this share of the gap to its real value each second. */
+const BANK_COUNT_RATE = 9;
 
-const DEPTH = { links: 0, glow: 1, node: 2, label: 3, pips: 3, ui: 5, tooltip: 10 };
+const DEPTH = { links: 0, runner: 0.5, glow: 1, node: 2, label: 3, pips: 3, ui: 5, tooltip: 10 };
 
 interface NodeView {
   def: UpgradeDef;
@@ -80,8 +85,18 @@ export class TreeScene extends Phaser.Scene {
   private held: NodeView | null = null;
   private heldSeconds = 0;
   private nextRepeat = 0;
-  private shownBank = -1;
+  /** The bank as drawn. It counts toward the real bank after a purchase. */
+  private bankValue = 0;
+  private shownBank = '';
   private clock = 0;
+
+  private runners: Phaser.GameObjects.Image[] = [];
+  private readonly runnerAge = new Float32Array(RUNNER_POOL);
+  private readonly runnerFromX = new Float32Array(RUNNER_POOL);
+  private readonly runnerFromY = new Float32Array(RUNNER_POOL);
+  private readonly runnerToX = new Float32Array(RUNNER_POOL);
+  private readonly runnerToY = new Float32Array(RUNNER_POOL);
+  private nextRunner = 0;
 
   constructor() {
     super('Tree');
@@ -92,7 +107,8 @@ export class TreeScene extends Phaser.Scene {
     this.nodes = [];
     this.hovered = null;
     this.held = null;
-    this.shownBank = -1;
+    this.bankValue = game.bank;
+    this.shownBank = '';
     this.clock = 0;
     this.input.setDefaultCursor('default');
 
@@ -134,6 +150,17 @@ export class TreeScene extends Phaser.Scene {
     this.links = this.add.graphics().setDepth(DEPTH.links);
     this.pips = this.add.graphics().setDepth(DEPTH.pips);
     for (const def of UPGRADES) this.nodes.push(this.createNode(def));
+    this.runners = [];
+    for (let i = 0; i < RUNNER_POOL; i++) {
+      this.runners.push(
+        this.add
+          .image(0, 0, TEX.glow)
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setScale((44 / GLOW_SIZE) * SPRITE_SCALE)
+          .setDepth(DEPTH.runner)
+          .setVisible(false),
+      );
+    }
 
     this.add
       .text(24, height - 22, 'Click a node to buy a level. Hold to keep buying.', {
@@ -165,10 +192,7 @@ export class TreeScene extends Phaser.Scene {
   /** Redraws from the game state. The debug hook calls this after it changes the state. */
   refresh(): void {
     const { levels, bank } = game;
-    if (bank !== this.shownBank) {
-      this.shownBank = bank;
-      this.bankText.setText(formatNumber(bank));
-    }
+    this.showBank();
     this.coreText.setText(
       levels.core > 0 ? `CORE BEST ${Math.floor(game.stats.coreBestPercent)}%` : '',
     );
@@ -222,6 +246,15 @@ export class TreeScene extends Phaser.Scene {
       }
     }
 
+    if (this.bankValue !== game.bank) {
+      // The bank counts down to its new value instead of jumping there.
+      const gap = game.bank - this.bankValue;
+      const move = gap * Math.min(1, dt * BANK_COUNT_RATE);
+      this.bankValue = Math.abs(gap) < 1 ? game.bank : this.bankValue + move;
+      this.showBank();
+    }
+    this.updateRunners(dt);
+
     const glowAlpha = 0.45 + 0.25 * Math.sin(this.clock * 5);
     for (let i = 0; i < this.nodes.length; i++) {
       const node = this.nodes[i];
@@ -234,6 +267,54 @@ export class TreeScene extends Phaser.Scene {
         node.circle.setScale(scale).setX(x);
         node.glyph.setScale(scale).setX(x);
       }
+    }
+  }
+
+  /** Redraws the bank text when the number it shows has changed. */
+  private showBank(): void {
+    const text = formatNumber(this.bankValue);
+    if (text === this.shownBank) return;
+    this.shownBank = text;
+    this.bankText.setText(text);
+  }
+
+  /** A purchase: a light runs along each link that leads to the node. */
+  private runLights(node: NodeView): void {
+    const def = node.def;
+    if (def.requires.length === 0) this.runLight(TREE_HUB.x, TREE_HUB.y, def.x, def.y, node.color);
+    for (const need of def.requires) {
+      const from = upgradeDef(need.id);
+      this.runLight(from.x, from.y, def.x, def.y, node.color);
+    }
+  }
+
+  private runLight(x1: number, y1: number, x2: number, y2: number, color: number): void {
+    const i = this.nextRunner;
+    this.nextRunner = (i + 1) % RUNNER_POOL;
+    this.runnerAge[i] = 0;
+    this.runnerFromX[i] = x1;
+    this.runnerFromY[i] = y1;
+    this.runnerToX[i] = x2;
+    this.runnerToY[i] = y2;
+    this.runners[i].setPosition(x1, y1).setTint(color).setAlpha(1).setVisible(true);
+  }
+
+  private updateRunners(dt: number): void {
+    for (let i = 0; i < RUNNER_POOL; i++) {
+      const runner = this.runners[i];
+      if (!runner.visible) continue;
+      this.runnerAge[i] += dt;
+      const t = this.runnerAge[i] / RUNNER_SECONDS;
+      if (t >= 1) {
+        runner.setVisible(false);
+        continue;
+      }
+      // Ease-in: it gathers speed and arrives as the node pops.
+      const eased = t * t;
+      runner.setPosition(
+        this.runnerFromX[i] + (this.runnerToX[i] - this.runnerFromX[i]) * eased,
+        this.runnerFromY[i] + (this.runnerToY[i] - this.runnerFromY[i]) * eased,
+      );
     }
   }
 
@@ -374,13 +455,14 @@ export class TreeScene extends Phaser.Scene {
     if (!purchase(game, node.def.id)) {
       if (complain) {
         node.shake = 1;
-        playSound('hit');
+        playSound('deny');
       }
       return false;
     }
     saveGame();
     node.pop = 1;
-    playSound('collect');
+    this.runLights(node);
+    playSound('buy');
     this.refresh();
     return true;
   }

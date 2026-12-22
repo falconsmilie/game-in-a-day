@@ -24,7 +24,23 @@ export const TEX = {
   glow: 'glow',
   shard: 'shard',
   spark: 'spark',
+  /** A four-point star, for sparkles. */
+  glint: 'glint',
+  /** A straight line of light, for drone shots. */
+  beam: 'beam',
 } as const;
+
+/** Jagged lines of light for Chain Lightning arcs, stretched from the cursor to the target. */
+export const BOLT_VARIANTS = 3;
+/** Size of a bolt or beam texture, in game pixels. The line runs along the middle. */
+export const BOLT_LENGTH = 200;
+export const BOLT_HEIGHT = 28;
+const BOLT_SEGMENTS = 8;
+const BOLT_JITTER = 9;
+
+export function boltTexture(variant: number): string {
+  return `bolt-${variant}`;
+}
 
 /** Crack overlays for the Core, one more at each HP threshold (SPEC section 6). */
 export const CORE_CRACKS = ['core-crack-1', 'core-crack-2', 'core-crack-3'] as const;
@@ -145,6 +161,65 @@ function drawSpark(scene: Phaser.Scene): void {
   bake(g, TEX.spark, 10, 10);
 }
 
+/** A four-point star. White, so the emitter can tint it. */
+function drawGlint(scene: Phaser.Scene): void {
+  const g = pen(scene);
+  g.fillStyle(0xffffff, 1);
+  g.fillPoints(
+    [
+      new Phaser.Math.Vector2(8, 0),
+      new Phaser.Math.Vector2(9.8, 6.2),
+      new Phaser.Math.Vector2(16, 8),
+      new Phaser.Math.Vector2(9.8, 9.8),
+      new Phaser.Math.Vector2(8, 16),
+      new Phaser.Math.Vector2(6.2, 9.8),
+      new Phaser.Math.Vector2(0, 8),
+      new Phaser.Math.Vector2(6.2, 6.2),
+    ],
+    true,
+  );
+  bake(g, TEX.glint, 16, 16);
+}
+
+/** A line of light with a soft edge: a wide faint stroke under a thin bright one. */
+function strokeLight(g: Phaser.GameObjects.Graphics, points: Phaser.Math.Vector2[]): void {
+  g.lineStyle(9, 0xffffff, 0.16);
+  g.strokePoints(points, false);
+  g.lineStyle(4.5, 0xffffff, 0.45);
+  g.strokePoints(points, false);
+  g.lineStyle(1.8, 0xffffff, 1);
+  g.strokePoints(points, false);
+}
+
+/** The arc and beam textures. White, so each use can tint them. */
+function drawBolts(scene: Phaser.Scene): void {
+  const rng = createRng(320);
+  const mid = BOLT_HEIGHT / 2;
+  for (let variant = 0; variant < BOLT_VARIANTS; variant++) {
+    const points: Phaser.Math.Vector2[] = [];
+    for (let i = 0; i <= BOLT_SEGMENTS; i++) {
+      // Both ends sit on the middle line, so the bolt meets the cursor and the target.
+      const end = i === 0 || i === BOLT_SEGMENTS;
+      const along = (BOLT_LENGTH * i) / BOLT_SEGMENTS;
+      const shift = end
+        ? 0
+        : nextRange(rng, -BOLT_LENGTH / BOLT_SEGMENTS / 3, BOLT_LENGTH / BOLT_SEGMENTS / 3);
+      points.push(
+        new Phaser.Math.Vector2(
+          along + shift,
+          mid + (end ? 0 : nextRange(rng, -BOLT_JITTER, BOLT_JITTER)),
+        ),
+      );
+    }
+    const g = pen(scene);
+    strokeLight(g, points);
+    bake(g, boltTexture(variant), BOLT_LENGTH, BOLT_HEIGHT);
+  }
+  const g = pen(scene);
+  strokeLight(g, [new Phaser.Math.Vector2(0, mid), new Phaser.Math.Vector2(BOLT_LENGTH, mid)]);
+  bake(g, TEX.beam, BOLT_LENGTH, BOLT_HEIGHT);
+}
+
 /** Jagged dark lines from near the centre of the Core to near its rim. */
 function drawCoreCracks(scene: Phaser.Scene): void {
   const core = CRYSTAL_KINDS[kindIndex('core')];
@@ -177,5 +252,7 @@ export function generateTextures(scene: Phaser.Scene): void {
   drawGlow(scene);
   drawShard(scene);
   drawSpark(scene);
+  drawGlint(scene);
+  drawBolts(scene);
   drawCoreCracks(scene);
 }

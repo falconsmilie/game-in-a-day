@@ -6,7 +6,7 @@ Four milestones, each on its own branch, each ending at a gate where Shane plays
 
 | # | Milestone | Branch | State |
 |---|---|---|---|
-| 1 | Scaffold and core toy | `m1-core-toy` | At gate |
+| 1 | Scaffold and core toy | `m1-core-toy` | Accepted |
 | 2 | Meta loop and content | `m2-meta-content` | Not started |
 | 3 | Feel and look | `m3-feel-look` | Not started |
 | 4 | Balance, performance, ship | `m4-ship` | Not started |
@@ -55,13 +55,14 @@ _Agent fills this in, then stops._
   - All nine tasks. One 45-second run with zero upgrades: Boot ("Click to start") -> Run -> Results -> Run.
   - Rules in `src/rules` (`rng`, `balance`, `crystals`, `format`, `run`): spawning, the pulse, crit (0% for now), Volatile blasts through a cascade queue, shard pieces and the magnet, combo, the timer with the half-speed final second, and the 50% sweep at time-up. 70 unit tests, including determinism and a test that fails if anything in `src/rules` imports Phaser or touches the DOM, `Math.random` or `Date`.
   - View: every texture drawn in code at boot (three shapes per crystal kind, glow, shard, spark). Crystals, pieces, rings and particles are pooled. HUD strip with shards, combo and the timer bar.
-  - Feedback, first pass only: white hit flash and squash, pulse ring, orange blast ring, shatter particles, 2 px and 5 px shake, and three sounds (hit, shatter, collect). M mutes.
+  - Feedback, first pass only: white hit flash and squash, pulse ring, orange blast ring, shatter particles, 5 px shake on a shatter and on a blast, and three sounds (hit, shatter, collect). M mutes.
   - Debug hook `window.__plinkplinkboom` (dev, or `?debug=1` in a production build) and a dev-only Tweakpane panel with "Copy as JSON".
   - Not built, by design: Title scene, pause overlay, save data, upgrades, Core, bloom, web fonts, damage numbers.
 - How to run:
   - `npm install`, then `npm run dev` and open the address it prints (http://localhost:5173). The tuning panel is top right.
   - `npm run build` then `npx vite preview` serves the production build on http://localhost:4173. Add `?debug=1` for the debug hook; the panel is not in that build.
   - Click to start. Move the mouse; the pulse fires by itself. Space or Enter on the results screen starts the next run. M mutes.
+- Gate A verdict, 2026-12-22: **accepted.** Feedback applied on this branch: shatter shake 2 px -> 5 px in `balance.ts` and SPEC section 8. The other tuned values (pulse interval 0.4 s, damage 1, radius 70 px, spawn rate 3 per second, field cap 14, magnet radius 120 px, combo window 1.5 s, blast shake 5 px) came back unchanged. `npm run verify` was run again afterwards and passes with the same results as below.
 - `npm run verify` result: passes (exit code 0).
   - check: `tsc --noEmit` clean, Biome clean over 31 files, 70 of 70 unit tests pass.
   - sim: runs (reports only; no targets enforced until Milestone 2).
@@ -90,7 +91,7 @@ _Agent fills this in, then stops._
   - Combo: the window is 1.5 s, so a chain needs a shatter at least every third pulse. Watch the thin bar under the combo number. Does chasing a combo feel possible with zero upgrades?
   - Shard pickup: do pieces reach you, or do you find yourself going back for them?
   - Volatile crystals: is the blast noticeable, and worth steering toward?
-  - Shake: 2 px on a shatter, 5 px on a blast. Both are sliders; 0 turns them off.
+  - Shake: 5 px on a shatter and 5 px on a blast (the shatter value was 2 px before the gate feedback). Both are sliders; 0 turns them off.
   - The last five seconds and the half-speed final second: readable, or abrupt?
   - Send back the "Copy as JSON" values with your notes and I will make them the defaults.
 
@@ -244,6 +245,7 @@ Never cut: the feel list for hit, shatter and collect; saving; the Core and the 
 | 2026-12-22 | M1: `npm run sim` is a small real simulation (20 seeds, zero upgrades, a nearest-crystal bot), not a stub; `--assert` is accepted but enforces nothing yet | The gate report needs measured shards from the real rules. The full simulation is a Milestone 2 task |
 | 2026-12-22 | M1: `getState()` also returns `field`, `shattered`, `bestCombo`, `ended` and `renderer` | The smoke test aims the pointer at real crystals instead of guessing positions |
 | 2026-12-22 | M1: the tuning panel declares the few Tweakpane types it uses | Tweakpane 4's declarations import `@tweakpane/core`, which is not installed, and no new dependency may be added without asking |
+| 2026-12-22 | Gate A feedback: shatter shake raised from 2 px to 5 px (SPEC 8 updated). Every other tuned value was left at its starting number | Shane's playtest values. A shatter and a Volatile blast now shake by the same 5 px |
 
 ## Questions for Shane
 

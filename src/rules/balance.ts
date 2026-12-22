@@ -60,7 +60,7 @@ export const balance = {
   },
   /** View-side feedback values. The rules never read these. */
   feel: {
-    shatterShake: 2,
+    shatterShake: 5,
     blastShake: 5,
     shakeSeconds: 0.09,
     hitFlashSeconds: 0.06,

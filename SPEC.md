@@ -214,7 +214,7 @@ Each event needs every item in its row. This list is the acceptance checklist fo
 | Pulse fires | Ring expands from the cursor to the pulse radius and fades in 180 ms | Soft tick only when it hits nothing |
 | Hit | Crystal flashes white for 60 ms and squashes to 90% then back | Short click |
 | Crit | Larger floating damage number in gold | Higher click |
-| Shatter | Burst of 8 to 14 particles in the crystal's colour, pieces fly out, screen shake of 2 px | Glass crack; pitch rises one semitone per 5 combo, up to 12 |
+| Shatter | Burst of 8 to 14 particles in the crystal's colour, pieces fly out, screen shake of 5 px | Glass crack; pitch rises one semitone per 5 combo, up to 12 |
 | Volatile blast | Expanding orange ring to 120 px, shake of 5 px | Low thump |
 | Chain arc | Jagged line from the cursor to the target for 80 ms | Zap |
 | Shard collected | Piece streaks into the cursor, counter ticks up and pops | Soft blip |

@@ -5,7 +5,7 @@ import type { RunSummary } from '../rules/game';
 import { fitScene } from '../view/display';
 import { palette } from '../view/palette';
 import { SPRITE_SCALE, TEX } from '../view/textures';
-import { addButton, addPanel, textStyle, withGlow } from '../view/ui';
+import { addButton, addPanel, bindMuteKey, textStyle, withGlow } from '../view/ui';
 
 /** Longest the shard count-up may take (SPEC section 2). */
 const COUNT_UP_MAX_SECONDS = 1.2;
@@ -81,6 +81,8 @@ export class ResultsScene extends Phaser.Scene {
       keyboard.on(Phaser.Input.Keyboard.Events.ANY_KEY_DOWN, this.skipCountUp, this);
     }
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.skipCountUp, this);
+    // The mute button in the HUD strip under this overlay shows the new setting.
+    bindMuteKey(this);
     fitScene(this);
   }
 

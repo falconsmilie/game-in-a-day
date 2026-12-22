@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { audioStatus } from '../audio/sfx';
 import { CRYSTAL_KINDS } from '../rules/crystals';
 import { MAX_CRYSTALS } from '../rules/run';
 import { isUpgradeId, upgradeDef } from '../rules/upgrades';
@@ -36,6 +37,9 @@ export interface DebugState {
   quality: 'high' | 'low';
   /** True while the bloom pass is drawing: a run on WebGL at High quality. */
   bloom: boolean;
+  /** Whether the sounds are built (after the first click), and how many have been started. */
+  audio: { ready: boolean; played: number };
+  muted: boolean;
   /** Live particles and damage numbers in the run, to check the SPEC 13 caps. */
   particles: number;
   damageNumbers: number;
@@ -118,6 +122,8 @@ export function installDebugHook(phaser: Phaser.Game): void {
         renderScale: renderScale(),
         quality: game.settings.quality,
         bloom: run?.isBloomOn() ?? false,
+        audio: audioStatus(),
+        muted: game.settings.muted,
         particles: view?.particles ?? 0,
         damageNumbers: view?.damageNumbers ?? 0,
         field,

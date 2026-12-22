@@ -205,7 +205,7 @@ _Agent fills this in, then stops._
 - [x] Final crystal textures, glow sprites and palette from SPEC section 7.
 - [x] Camera bloom with the WebGL guard, tied to the Quality setting.
 - [x] Fonts through Fontsource. HUD, Results, Tree, Title, Win and pause screens laid out and styled.
-- [ ] Full ZzFX sound set, the combo pitch ramp, sound throttling, mute.
+- [x] Full ZzFX sound set, the combo pitch ramp, sound throttling, mute.
 - [ ] Screen shake setting. Compact number formatting everywhere.
 - [ ] Feel values added to the tuning panel: shake sizes, particle counts, flash and squash timings, ring timings, volumes.
 - [ ] Screenshots of Title, an early run, a late run, Tree and Win saved to `artifacts/` by the smoke tests.
@@ -362,6 +362,10 @@ Never cut: the feel list for hit, shatter and collect; saving; the Core and the 
 | 2026-12-22 | M3: Title screen. The name is in two colours (the plinks in the pulse colour, BOOM in the blast colour), with one line under it: "Sweep the pulse through the crystals. Bank the shards. Break the Core." Ten crystals drift round the edge, and the keys (M, Esc) are listed bottom left. "Reset progress" is a button in the same place as before | SPEC 2 asks for the name and "Click to start". One sentence says what the game is without a tutorial; the wording is a first draft for Shane to change |
 | 2026-12-22 | M3: Tree screen. The hint moved from bottom left to under the "UPGRADES" title; each branch has its name (FORCE, REACH, FORTUNE, TIME) in its colour toward its corner; a locked node's requirement is in the label font, and costs stay in the number font. Node marks are still two letters | The branch names answer "what is this group for" at a glance. The bottom left is now free. Drawing 21 icons in code is a larger job than this milestone has room for; it is listed under Known issues |
 | 2026-12-22 | M3: Results says "SHARDS BANKED" over the count and has an "UPGRADES" button; the pause rows read "SOUND ON", "QUALITY HIGH", "SCREEN SHAKE ON"; the Win screen puts the four stats in one panel and marks "New game" with "wipes your save" | The run total is already in the bank when Results opens (a Milestone 2 decision), and the label now says so. Each row shows the state it is in |
+| 2026-12-22 | M3: 15 sounds, one per Audio cell of the feel list, are ZzFX parameter rows in `src/audio/sounds.ts`, each with its pitch spread and its shortest gap between two plays (40 ms for the shatter, as SPEC 8 says). Loudness per sound is in `balance.feel.volumes`. All are built with ZzFX randomness 0 | The table is data, like crystals and upgrades. A unit test builds every sound and checks that it is finite, audible and does not clip, which is as far as a test can go: I cannot hear them |
+| 2026-12-22 | M3: ZzFX builds the samples, and `src/audio/sfx.ts` plays them: each sound is put into an AudioBuffer once and has its own gain node, and all of them go through one master gain. Mute sets the master gain to 0 | `ZZFX.playSamples` copies the samples into a new buffer and makes two more nodes on every play, up to 25 times a second late in the game. Closing the master gain also cuts a sound that is still ringing, such as the 1.6 s Core break |
+| 2026-12-22 | M3: M mutes on every screen, not only in a run. The Title and Win screens say "M  sound on" or "off" bottom left; the Tree shows "MUTED (M)"; the HUD has the mute button; the pause overlay has its row | SPEC 3 lists M with the other keys, with no screen named |
+| 2026-12-22 | M3: the debug hook's `getState()` also reports `quality`, `bloom`, `muted`, `audio` (ready, sounds started), `particles` and `damageNumbers` | So the smoke tests can check the bloom guard, the mute setting and that sound really plays in the built game |
 
 ## Questions for Shane
 

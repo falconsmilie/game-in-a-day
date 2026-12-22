@@ -180,6 +180,54 @@ test('Esc pauses the run and Esc resumes it', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('M mutes: no sound starts while muted, and the setting survives a reload', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await openTitle(page);
+  await clickGame(page, 640, 300);
+  await waitForScene(page, 'Run');
+  // Park the pointer in the HUD strip, where the pulse hits nothing and ticks every time.
+  await moveGame(page, 640, 40);
+  await page.waitForFunction(() => window.__plinkplinkboom?.getState().audio.ready === true);
+  const played = async () => (await getState(page)).audio.played;
+  const waitForMoreThan = (count: number) =>
+    page.waitForFunction(
+      (n) => (window.__plinkplinkboom?.getState().audio.played ?? 0) > n,
+      count,
+      { timeout: 20_000 },
+    );
+  /** Waits until the run timer has dropped by `seconds` of game time. */
+  const playFor = async (seconds: number) => {
+    const from = (await getState(page)).timeLeft;
+    await page.waitForFunction(
+      (until) => (window.__plinkplinkboom?.getState().timeLeft ?? 0) <= until,
+      from - seconds,
+      { timeout: 20_000 },
+    );
+  };
+
+  await waitForMoreThan(await played());
+
+  await page.keyboard.press('m');
+  expect((await getState(page)).muted).toBe(true);
+  const whileMuted = await played();
+  await playFor(2);
+  expect(await played()).toBe(whileMuted);
+
+  await page.keyboard.press('m');
+  expect((await getState(page)).muted).toBe(false);
+  await waitForMoreThan(whileMuted);
+
+  // The mute button in the HUD strip does the same as the key.
+  await clickGame(page, 1280 - 16 - 19 - 48, 37);
+  expect((await getState(page)).muted).toBe(true);
+  await page.reload();
+  await waitForScene(page, 'Title');
+  expect((await getState(page)).muted).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test('"Reset progress" on the Title screen wipes the save after a second click', async ({
   page,
 }) => {

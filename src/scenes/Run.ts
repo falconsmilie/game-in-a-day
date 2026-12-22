@@ -20,7 +20,7 @@ import { fitScene, renderScale } from '../view/display';
 import { coreCrackStage, FieldView } from '../view/fieldView';
 import { Hud } from '../view/hud';
 import { palette } from '../view/palette';
-import { addBackdrop } from '../view/ui';
+import { addBackdrop, bindMuteKey } from '../view/ui';
 
 /** Largest step handed to the rules; a slow frame slows the game instead of skipping it. */
 const MAX_DT = 1 / 30;
@@ -109,8 +109,9 @@ export class RunScene extends Phaser.Scene {
 
     this.shownMuted = game.settings.muted;
     this.hud.setMuted(this.shownMuted);
+    // update() sees the setting change and redraws the mute button.
+    bindMuteKey(this);
     const keyDown = Phaser.Input.Keyboard.Events.KEY_DOWN;
-    this.input.keyboard?.on(`${keyDown}M`, this.onMuteKey, this);
     this.input.keyboard?.on(`${keyDown}ESC`, this.onPauseKey, this);
 
     // The game emitter outlives this scene, so these come off again on shutdown.
@@ -187,10 +188,6 @@ export class RunScene extends Phaser.Scene {
   private onPointerDown(): void {
     this.pointerSeen = true;
     resumeAudio();
-  }
-
-  private onMuteKey(event: KeyboardEvent): void {
-    if (!event.repeat) toggleMuted();
   }
 
   private onPauseKey(event: KeyboardEvent): void {

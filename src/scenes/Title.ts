@@ -8,7 +8,7 @@ import { game, resetProgress } from '../store';
 import { fitScene } from '../view/display';
 import { palette } from '../view/palette';
 import { crystalTexture, GLOW_SIZE, SPRITE_SCALE, TEX } from '../view/textures';
-import { addBackdrop, addButton, type Button, textStyle, withGlow } from '../view/ui';
+import { addBackdrop, addButton, addKeyHint, type Button, textStyle, withGlow } from '../view/ui';
 
 /** "Reset progress" asks again, and the second click has to come within this long. */
 const CONFIRM_SECONDS = 4;
@@ -111,10 +111,7 @@ export class TitleScene extends Phaser.Scene {
       this.resetButton.box.setAlpha(0.8);
     }
 
-    this.add
-      .text(24, height - 24, 'M  mute      ESC  pause', textStyle.label(15))
-      .setOrigin(0, 0.5)
-      .setAlpha(0.5);
+    addKeyHint(this, '      ESC  pause');
 
     this.input.on(Phaser.Input.Events.POINTER_UP, this.onPointerUp, this);
     const keyDown = Phaser.Input.Keyboard.Events.KEY_DOWN;

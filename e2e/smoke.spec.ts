@@ -100,6 +100,9 @@ test('boots, plays 10 seconds with a scripted pointer and earns shards', async (
   expect(state.shattered).toBeGreaterThan(0);
   expect(state.runShards).toBeGreaterThan(0);
   expect(state.timeLeft).toBeLessThanOrEqual(start.timeLeft - PLAY_SECONDS);
+  // The click on the Title screen unlocked the audio, and the run made sounds.
+  expect(state.audio.ready).toBe(true);
+  expect(state.audio.played).toBeGreaterThan(0);
   await page.screenshot({ path: 'artifacts/m2-run.png' });
   expect(errors).toEqual([]);
 });

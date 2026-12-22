@@ -6,7 +6,15 @@ import { game, resetProgress } from '../store';
 import { fitScene } from '../view/display';
 import { palette } from '../view/palette';
 import { GLOW_SIZE, SPRITE_SCALE, TEX } from '../view/textures';
-import { addBackdrop, addButton, addPanel, type Button, textStyle, withGlow } from '../view/ui';
+import {
+  addBackdrop,
+  addButton,
+  addKeyHint,
+  addPanel,
+  type Button,
+  textStyle,
+  withGlow,
+} from '../view/ui';
 
 /** "New game" asks again, and the second click has to come within this long. */
 const CONFIRM_SECONDS = 4;
@@ -91,6 +99,7 @@ export class WinScene extends Phaser.Scene {
       onClick: () => this.onNewGame(),
     });
 
+    addKeyHint(this);
     const keyDown = Phaser.Input.Keyboard.Events.KEY_DOWN;
     this.input.keyboard?.on(`${keyDown}SPACE`, this.onPrimaryKey, this);
     this.input.keyboard?.on(`${keyDown}ENTER`, this.onPrimaryKey, this);

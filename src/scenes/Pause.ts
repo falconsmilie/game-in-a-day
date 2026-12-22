@@ -4,7 +4,7 @@ import { balance } from '../rules/balance';
 import { game, resetProgress, saveGame } from '../store';
 import { fitScene, updateRenderScale } from '../view/display';
 import { palette } from '../view/palette';
-import { addButton, addPanel, type Button, textStyle, withGlow } from '../view/ui';
+import { addButton, addPanel, type Button, bindMuteKey, textStyle, withGlow } from '../view/ui';
 
 export interface PauseData {
   /** The scene that opened the overlay and is paused under it. */
@@ -72,8 +72,8 @@ export class PauseScene extends Phaser.Scene {
       keyboard.on(`${keyDown}ESC`, this.onResumeKey, this);
       keyboard.on(`${keyDown}SPACE`, this.onResumeKey, this);
       keyboard.on(`${keyDown}ENTER`, this.onResumeKey, this);
-      keyboard.on(`${keyDown}M`, this.onMuteKey, this);
     }
+    bindMuteKey(this, () => this.refresh());
     fitScene(this);
   }
 
@@ -144,9 +144,5 @@ export class PauseScene extends Phaser.Scene {
 
   private onResumeKey(event: KeyboardEvent): void {
     if (!event.repeat) this.resume();
-  }
-
-  private onMuteKey(event: KeyboardEvent): void {
-    if (!event.repeat) this.toggleSound();
   }
 }

@@ -241,7 +241,8 @@ Rules for all feedback: at most one shatter sound per 40 ms; screen shake respec
 ## 9. Audio
 
 - Procedural sound effects with ZzFX. No audio files, no music in the base scope.
-- Master volume 0.5. The mute setting persists.
+- One sound per Audio cell of the feel list (section 8), each with its own volume.
+- Master volume 0.5. The mute setting persists. M mutes on every screen, and muting cuts a sound that is still playing.
 - Audio starts after the first click on the Title screen.
 
 ## 10. Balance targets
@@ -275,7 +276,7 @@ Available in dev builds, and in production only with `?debug=1`.
 
 | Call | Does |
 |---|---|
-| `getState()` | Snapshot: scene, time left, run shards, bank, levels, crystals on field, combo, fps |
+| `getState()` | Snapshot: scene, time left, run shards, bank, levels, crystals on field, combo, fps, renderer, render scale, quality, bloom, muted, audio (ready, sounds started), particles, damage numbers |
 | `setSeed(n)` | Seeds the run generator |
 | `grant(n)` | Adds shards to the bank |
 | `setLevel(id, n)` | Sets an upgrade level |

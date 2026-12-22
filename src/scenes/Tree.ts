@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { playSound, toggleMuted } from '../audio/sfx';
+import { playSound } from '../audio/sfx';
 import { balance } from '../rules/balance';
 import { formatNumber } from '../rules/format';
 import {
@@ -18,7 +18,7 @@ import { game, saveGame } from '../store';
 import { fitScene } from '../view/display';
 import { branchColors, css, palette } from '../view/palette';
 import { GLOW_SIZE, SPRITE_SCALE, TEX } from '../view/textures';
-import { addBackdrop, addButton, addTopStrip, textStyle } from '../view/ui';
+import { addBackdrop, addButton, addTopStrip, bindMuteKey, textStyle } from '../view/ui';
 
 const NODE_RADIUS = 26;
 const CAPSTONE_RADIUS = 36;
@@ -172,9 +172,10 @@ export class TreeScene extends Phaser.Scene {
       const keyDown = Phaser.Input.Keyboard.Events.KEY_DOWN;
       keyboard.on(`${keyDown}SPACE`, this.onPrimaryKey, this);
       keyboard.on(`${keyDown}ENTER`, this.onPrimaryKey, this);
-      keyboard.on(`${keyDown}M`, this.onMuteKey, this);
       keyboard.on(`${keyDown}ESC`, this.onPauseKey, this);
     }
+
+    bindMuteKey(this, (muted) => this.mutedText.setVisible(muted));
 
     this.refresh();
     fitScene(this);
@@ -544,10 +545,6 @@ export class TreeScene extends Phaser.Scene {
   private onPrimaryKey(event: KeyboardEvent): void {
     // A key still held from the Results screen must not start a run by auto-repeat.
     if (!event.repeat) this.goAgain();
-  }
-
-  private onMuteKey(event: KeyboardEvent): void {
-    if (!event.repeat) this.mutedText.setVisible(toggleMuted());
   }
 
   private onPauseKey(event: KeyboardEvent): void {

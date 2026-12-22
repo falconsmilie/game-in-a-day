@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
+import { toggleMuted } from '../audio/sfx';
 import { balance } from '../rules/balance';
+import { game } from '../store';
 import { css, fonts, palette } from './palette';
 import { TEX } from './textures';
 
@@ -61,6 +63,33 @@ export function addTopStrip(scene: Phaser.Scene, height: number): Phaser.GameObj
     scene.add.rectangle(0, 0, width, height, palette.hudStrip, 0.94).setOrigin(0),
     scene.add.rectangle(0, height - 1, width, 1, palette.accent, 0.25).setOrigin(0),
   ];
+}
+
+/**
+ * M mutes and unmutes on the scene, as on every screen (SPEC section 3). `after` runs with
+ * the new setting, for a scene that shows it.
+ */
+export function bindMuteKey(scene: Phaser.Scene, after?: (muted: boolean) => void): void {
+  const key = `${Phaser.Input.Keyboard.Events.KEY_DOWN}M`;
+  scene.input.keyboard?.on(key, (event: KeyboardEvent) => {
+    if (event.repeat) return;
+    const muted = toggleMuted();
+    after?.(muted);
+  });
+}
+
+/**
+ * The keys, bottom left, on a screen with no HUD strip. It also says whether the sound is
+ * on, and M is bound here so the line is never out of date.
+ */
+export function addKeyHint(scene: Phaser.Scene, others = ''): Phaser.GameObjects.Text {
+  const line = (muted: boolean) => `M  sound ${muted ? 'off' : 'on'}${others}`;
+  const hint = scene.add
+    .text(24, balance.field.height - 24, line(game.settings.muted), textStyle.label(15))
+    .setOrigin(0, 0.5)
+    .setAlpha(0.5);
+  bindMuteKey(scene, (muted) => hint.setText(line(muted)));
+  return hint;
 }
 
 /** A rounded panel centred on (x, y): the frame of the Results, Pause and Win boxes. */

@@ -6,7 +6,7 @@ Four milestones, each on its own branch, each ending at a gate where Shane plays
 
 | # | Milestone | Branch | State |
 |---|---|---|---|
-| 1 | Scaffold and core toy | `m1-core-toy` | In progress |
+| 1 | Scaffold and core toy | `m1-core-toy` | At gate |
 | 2 | Meta loop and content | `m2-meta-content` | Not started |
 | 3 | Feel and look | `m3-feel-look` | Not started |
 | 4 | Balance, performance, ship | `m4-ship` | Not started |
@@ -52,11 +52,47 @@ Feedback comes back as tuning-panel values ("Copy as JSON") plus notes. If the t
 _Agent fills this in, then stops._
 
 - Built:
+  - All nine tasks. One 45-second run with zero upgrades: Boot ("Click to start") -> Run -> Results -> Run.
+  - Rules in `src/rules` (`rng`, `balance`, `crystals`, `format`, `run`): spawning, the pulse, crit (0% for now), Volatile blasts through a cascade queue, shard pieces and the magnet, combo, the timer with the half-speed final second, and the 50% sweep at time-up. 70 unit tests, including determinism and a test that fails if anything in `src/rules` imports Phaser or touches the DOM, `Math.random` or `Date`.
+  - View: every texture drawn in code at boot (three shapes per crystal kind, glow, shard, spark). Crystals, pieces, rings and particles are pooled. HUD strip with shards, combo and the timer bar.
+  - Feedback, first pass only: white hit flash and squash, pulse ring, orange blast ring, shatter particles, 2 px and 5 px shake, and three sounds (hit, shatter, collect). M mutes.
+  - Debug hook `window.__plinkplinkboom` (dev, or `?debug=1` in a production build) and a dev-only Tweakpane panel with "Copy as JSON".
+  - Not built, by design: Title scene, pause overlay, save data, upgrades, Core, bloom, web fonts, damage numbers.
 - How to run:
-- `npm run verify` result:
+  - `npm install`, then `npm run dev` and open the address it prints (http://localhost:5173). The tuning panel is top right.
+  - `npm run build` then `npx vite preview` serves the production build on http://localhost:4173. Add `?debug=1` for the debug hook; the panel is not in that build.
+  - Click to start. Move the mouse; the pulse fires by itself. Space or Enter on the results screen starts the next run. M mutes.
+- `npm run verify` result: passes (exit code 0).
+  - check: `tsc --noEmit` clean, Biome clean over 31 files, 70 of 70 unit tests pass.
+  - sim: runs (reports only; no targets enforced until Milestone 2).
+  - build: `dist/` is 1,574 kB of JavaScript (422 kB gzipped), nearly all of it Phaser, plus a 2 kB ZzFX chunk. No Tweakpane code in it.
+  - smoke: 4 of 4 Playwright tests pass in Chromium, with no console or page errors. Screenshots are in `artifacts/` (`m1-boot.png`, `m1-run.png`, `m1-results.png`).
 - Measured (first-run shards from a bot run, frame time if available):
+  - Acceptance: a run is 45.000 s of game time at 60, 30 and 144 steps per second (unit tests). In the real build one run took 46.05 s on the clock, which is 45 s plus the half-speed final second.
+  - Restart: Space on Results to a fresh, running field took 25 ms in headless Chromium. The smoke test fails above 2 s.
+  - First-run shards, `npm run sim`, 20 seeds, a bot that walks to the nearest crystal at 900 px/s and picks up nearby pieces: mean 60, range 52 to 69, about 28 crystals shattered. A second bot in the real build that skips Dense crystals and hops between the others scored 78 with a best combo of 18. **Both are above the SPEC section 10 target of 30 to 45.** These bots never hesitate or miss, so a person will score lower; how much lower is for the playtest to say. I have not retuned anything: balance is Milestone 4, or your call at this gate.
+  - First shatter: 0.82 s when the first crystal is a Common, 2.42 s on a Volatile, 5.62 s on a Dense. Mean over 20 seeds 1.38 s.
+  - Field never sat empty in any simulated run (longest 0.00 s).
+  - Frame time: mean 16.67 ms, 95th percentile 16.8 ms over 2,753 frames. This is headless Chromium on software WebGL (SwiftShader) at 1280x720 with the starting field of 14 crystals, so it shows the game holds 60 fps there, not how it runs on integrated graphics or with a late-game field.
 - Known issues:
+  - I cannot hear the sounds or judge the look. The three sounds are untested by ear; their ZzFX parameters are first guesses.
+  - A Dense crystal takes 14 pulses (5.6 s) and shows no damage state between hits, only the flash on each hit. Damage numbers and cracks are later work.
+  - Pieces left behind: a piece only becomes collectable 0.25 s after the shatter, and the magnet radius is 120 px. A player who moves on at once leaves the shards on the floor, and they then count at 50% at time-up. The hopping bot left many behind (see `artifacts/m1-run.png`). This may be the intended tension with the Magnet upgrade, or it may feel like the game is not paying out.
+  - Fonts are system fallbacks until the Fontsource task in Milestone 3. No bloom yet.
+  - No pause yet: Esc does nothing. The game does pause itself when the tab is hidden.
+  - The dev-only tuning panel covers the right end of the HUD strip, where "MUTED (M)" appears.
+  - Only Chromium is tested. Firefox, WebKit and touch are Milestone 4.
+  - Unrelated to the game: the Python scaffold that was untracked when I started (`.python-version`, `pyproject.toml`, `src/main.py`, `src/gameinaday/`) disappeared from the folder during the session. I did not delete it. `uv.lock` is still there, untracked and untouched.
 - Worth looking at while playing:
+  - The four gate questions, and first of all whether sitting on a crystal while the pulse ticks is satisfying or feels like waiting. At 1 damage per 0.40 s most of a run is spent parked.
+  - Pulse interval and radius are the two sliders most likely to change the feel. Try interval 0.25 to 0.30 and radius 90 to 110.
+  - Whether the faint cursor ring and the brighter pulse ring are enough to tell where the pulse is and what it hit.
+  - Combo: the window is 1.5 s, so a chain needs a shatter at least every third pulse. Watch the thin bar under the combo number. Does chasing a combo feel possible with zero upgrades?
+  - Shard pickup: do pieces reach you, or do you find yourself going back for them?
+  - Volatile crystals: is the blast noticeable, and worth steering toward?
+  - Shake: 2 px on a shatter, 5 px on a blast. Both are sliders; 0 turns them off.
+  - The last five seconds and the half-speed final second: readable, or abrupt?
+  - Send back the "Copy as JSON" values with your notes and I will make them the defaults.
 
 ---
 
@@ -189,6 +225,25 @@ Never cut: the feel list for hit, shatter and collect; saving; the Core and the 
 |---|---|---|
 | 2026-12-22 | Abstract neon crystals; hover with auto-pulse; finite game with an ending | Agreed during planning |
 | 2026-12-22 | Development by a CLI agent in a local git repo, with human gates per milestone | Agreed during planning |
+| 2026-12-22 | M1: every pinned version installed and typechecked as listed; nothing stepped down | Recorded because AGENTS.md asks for a log entry when a version changes; none did |
+| 2026-12-22 | M1: Biome skips `*.md`, and `.gitattributes` keeps working copies on LF | Biome 2.6 reformats Markdown tables, which rewrote the project docs; Biome's formatter also flags the CRLF that git's autocrlf produces on Windows |
+| 2026-12-22 | M1: crystals are kept 40 px inside the playfield measured from the crystal's edge, not its centre (SPEC 4.3 updated) | "Kept 40 px inside" reads as the whole crystal; it also keeps the large late-game kinds fully on screen |
+| 2026-12-22 | M1: a Volatile blast uses the pulse's overlap test: a crystal is hit when its circle touches the 120 px blast circle (SPEC 4.2 updated) | One hit test for everything, and it matches the ring the player sees |
+| 2026-12-22 | M1: a shatter counts toward its own combo, so the first shatter of a chain pays x1.05 (SPEC 4.6 updated) | The drop is paid at the multiplier the HUD shows at that moment |
+| 2026-12-22 | M1: the number of pieces in a drop comes from the crystal's base shard value; each piece carries an equal share of the multiplied value (SPEC 4.5 updated) | A kind always breaks into the same number of pieces, and 1.0 against 1.05 cannot flip a piece count |
+| 2026-12-22 | M1: pieces cannot be pulled or collected during the 0.25 s scatter; a piece outside the magnet radius stops. New numbers: scatter speed 140 to 320 px/s, magnet acceleration 6,000 px/s² (SPEC 4.5 updated) | The spec gave the scatter time and top speed but not these; the scatter has to be visible to read as a drop |
+| 2026-12-22 | M1: the half-speed final second is inside `step`, so 45 s of game time takes 46 s on the clock (SPEC 4.7 updated) | Keeps the game, the tests and the simulation on one definition of game time |
+| 2026-12-22 | M1: the first pulse fires 0.40 s into the run; owed spawns build up only while the field is below its cap (SPEC 4.1 and 4.3 updated) | The spec left both open; a Common under the cursor still shatters at 0.8 s |
+| 2026-12-22 | M1: compact numbers use three significant digits, rounded down: 1000 is "1.00k", 1,999 is "1.99k" (SPEC 7 updated) | The display never overstates what the player has |
+| 2026-12-22 | M1: the Boot scene shows the name and "Click to start" before the first run; there is no Title scene yet | Audio needs a user gesture, and the first run should not start before the player is ready. The Title scene is a Milestone 2 task |
+| 2026-12-22 | M1: on Results, Space or Enter starts the next run at once, even mid count-up; a click or any other key only skips the count-up | Pillar 1: restarting takes under 2 seconds |
+| 2026-12-22 | M1: `RunStats` and `baseStats()` live in `run.ts`; `stats.ts` arrives with upgrades in Milestone 2 | Milestone 1 has no upgrade levels to derive from |
+| 2026-12-22 | M1: `step` reuses one event buffer of 1,024 events per step; anything beyond that is dropped from the view only | No allocation in the hot path. A worst-case step produces far fewer |
+| 2026-12-22 | M1: the HUD has its own camera; a thin bar under the combo shows the time left before it resets; M mutes and shows "MUTED (M)". Esc pause waits for the Milestone 2 pause overlay | Shake should not move the numbers; the combo timer is otherwise invisible; three sounds need an off switch |
+| 2026-12-22 | M1: one hit sound per pulse that connects, not one per crystal; ZzFX is loaded on the first click | A pulse can hit many crystals at once; ZzFX creates its AudioContext on import, which browsers block before a gesture |
+| 2026-12-22 | M1: `npm run sim` is a small real simulation (20 seeds, zero upgrades, a nearest-crystal bot), not a stub; `--assert` is accepted but enforces nothing yet | The gate report needs measured shards from the real rules. The full simulation is a Milestone 2 task |
+| 2026-12-22 | M1: `getState()` also returns `field`, `shattered`, `bestCombo`, `ended` and `renderer` | The smoke test aims the pointer at real crystals instead of guessing positions |
+| 2026-12-22 | M1: the tuning panel declares the few Tweakpane types it uses | Tweakpane 4's declarations import `@tweakpane/core`, which is not installed, and no new dependency may be added without asking |
 
 ## Questions for Shane
 

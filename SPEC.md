@@ -45,7 +45,7 @@ Pause overlay (Esc, or the tab losing focus): Resume, Mute, Quality (High or Low
 
 ### 4.1 Pulse
 
-- The pulse fires automatically every **0.40 s**.
+- The pulse fires automatically every **0.40 s**. The first pulse fires 0.40 s into the run.
 - It deals **1 damage** to every crystal whose circle overlaps the pulse circle (distance between centres <= pulse radius + crystal radius).
 - Base pulse radius is **70 px**.
 - Crit is rolled per crystal per hit. Base chance 0%, base multiplier x2.
@@ -57,7 +57,7 @@ Pause overlay (Esc, or the tab losing focus): Resume, Mute, Quality (High or Low
 |---|---|---|---|---|---|
 | Common | 2 | 1 | 70 | 16 px | |
 | Dense | 14 | 6 | 20 | 24 px | |
-| Volatile | 6 | 2 | 10 | 18 px | On shatter, deals 3 x pulse damage to crystals within 120 px |
+| Volatile | 6 | 2 | 10 | 18 px | On shatter, deals 3 x pulse damage to crystals within 120 px (a crystal is within range when its circle overlaps the blast circle, the same test as the pulse) |
 | Gilded | 10 | 30 | see Gilded Veins | 20 px | Lives 4 s, blinks in its last second, then vanishes with no drop |
 | Amethyst | 60 | 30 | 14 | 30 px | Unlocked by Deep Veins 1 |
 | Ruby | 400 | 240 | 10 | 36 px | Unlocked by Deep Veins 2 |
@@ -67,10 +67,10 @@ Pause overlay (Esc, or the tab losing focus): Resume, Mute, Quality (High or Low
 ### 4.3 Spawning
 
 - The run starts with the field filled to its cap.
-- Field cap is **14** crystals. While below the cap, crystals spawn at **3 per second**.
+- Field cap is **14** crystals. While below the cap, crystals spawn at **3 per second**. Spawns only build up while the field is below the cap, so a full field owes nothing.
 - While the field is below half its cap, the spawn rate doubles. The field should never sit empty for more than a second.
 - Each spawn picks a kind by weight among unlocked kinds. Before that, it rolls the gilded chance; on success the spawn is a Gilded crystal.
-- Position is uniform random in the playfield, at least (radius A + radius B + 8 px) from every other crystal. Try 8 positions, then skip this spawn.
+- Position is uniform random in the playfield, with the whole crystal at least 40 px inside its edges (so the centre is 40 px + radius from an edge), and at least (radius A + radius B + 8 px) from every other crystal. Try 8 positions, then skip this spawn.
 - A crystal scales in over 150 ms and can be damaged immediately.
 
 ### 4.4 Shattering, blasts and cascades
@@ -80,23 +80,24 @@ Pause overlay (Esc, or the tab losing focus): Resume, Mute, Quality (High or Low
 
 ### 4.5 Shards and collection
 
-- A shattered crystal drops its shard value as pieces: `clamp(ceil(log2(value + 1)), 1, 6)` pieces, each carrying an equal share.
+- A shattered crystal drops its shard value as pieces: `clamp(ceil(log2(value + 1)), 1, 6)` pieces, each carrying an equal share. The piece count uses the crystal's Shards column, before multipliers, so a kind always breaks into the same number of pieces.
 - The value of a drop is fixed at shatter time: crystal shards x shard value multiplier x combo multiplier.
-- Pieces scatter for 0.25 s, then rest. A piece within the **magnet radius (120 px)** of the cursor accelerates toward it (up to 1,400 px/s) and is collected within 24 px.
+- Pieces scatter for 0.25 s (starting at 140 to 320 px/s and slowing to a stop), then rest. A piece cannot be pulled or collected while it scatters.
+- A resting piece within the **magnet radius (120 px)** of the cursor accelerates toward it (6,000 px/s², up to 1,400 px/s) and is collected within 24 px. A piece that falls outside the radius stops where it is.
 - Collected value is added to the run total at once.
 - At time-up, every loose piece flies to the shard counter and counts at **50%**.
 - Keep fractions internally. Floor for display, and floor when the run total is added to the bank.
 
 ### 4.6 Combo
 
-- Each shatter adds 1 to the combo.
+- Each shatter adds 1 to the combo. A shatter counts toward its own combo, so its drop is paid at the multiplier it reaches (the first shatter of a chain pays x1.05).
 - The combo resets to 0 when no crystal has shattered for **1.5 s**.
 - Combo multiplier = 1 + 0.05 x combo, capped at **x2**.
 
 ### 4.7 Timer
 
 - A run lasts **45 s**. The timer starts when the run scene is ready, and pauses with the game.
-- The last 5 seconds show a warning state. The final second of game time plays at half speed.
+- The last 5 seconds show a warning state. The final second of game time plays at half speed, so a 45 s run takes 46 s on the clock. The slowdown is part of `step`, so the simulation sees the same game time.
 - At time-up the pulse stops, loose shards are swept up, and Results opens.
 
 ## 5. Upgrades
@@ -185,7 +186,7 @@ Totals: 20 upgrades with 111 levels, plus the capstone.
 - **Crystals:** irregular convex polygons with 5 to 8 vertices and one inner facet line, three shape variants per kind. Each sits on a soft additive glow sprite drawn from a pre-rendered radial gradient.
 - **Bloom:** one camera-level bloom pass, WebGL only, off in Low quality.
 - **Type:** Rajdhani for headings and labels, JetBrains Mono for numbers. Both self-hosted through Fontsource.
-- **Numbers:** compact format. 999 stays "999", 1,234 becomes "1.23k", 1,234,567 becomes "1.23M".
+- **Numbers:** compact format. 999 stays "999", 1,234 becomes "1.23k", 1,234,567 becomes "1.23M". Three significant digits, rounded down (1,999 is "1.99k", 12,345 is "12.3k").
 
 | Use | Colour |
 |---|---|

@@ -28,7 +28,7 @@ States: Not started, In progress, At gate, Changes requested, Accepted.
 - [x] Run scene: field, cursor ring, pulse ring, crystals, shard pieces, all pooled. HUD strip with shards, combo and the timer bar.
 - [x] Results overlay with shards, crystals shattered and best combo. Space or Enter starts a new run in under 2 seconds.
 - [x] First-pass feedback, enough to judge the toy: hit flash, shatter particles, light screen shake, and three sounds (hit, shatter, collect).
-- [ ] Debug hook (`getState`, `setSeed`, `setTimeScale`, `startRun`, `endRun`) and a tuning panel for pulse interval, damage and radius, spawn rate, field cap, magnet radius, combo window and shake.
+- [x] Debug hook (`getState`, `setSeed`, `setTimeScale`, `startRun`, `endRun`) and a tuning panel for pulse interval, damage and radius, spawn rate, field cap, magnet radius, combo window and shake.
 - [ ] Smoke test: the build boots, a scripted pointer path plays 10 seconds, run shards are above 0, no console or page errors, and a screenshot is saved.
 
 ### Acceptance criteria

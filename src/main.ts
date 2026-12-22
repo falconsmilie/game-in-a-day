@@ -23,6 +23,19 @@ if (import.meta.env.DEV || new URLSearchParams(window.location.search).get('debu
   installDebugHook(game);
 }
 
+// The tuning panel is dev only. The dynamic import keeps Tweakpane out of the
+// production bundle: this whole branch is removed when DEV is false.
+if (import.meta.env.DEV) {
+  void import('./debug/tuningPanel').then(({ installTuningPanel }) => {
+    installTuningPanel({
+      onChange: () => {
+        if (game.scene.isActive('Run')) (game.scene.getScene('Run') as RunScene).refreshStats();
+      },
+      restartRun: () => window.__plinkplinkboom?.startRun(),
+    });
+  });
+}
+
 if (import.meta.hot) {
   import.meta.hot.dispose(() => game.destroy(true));
 }

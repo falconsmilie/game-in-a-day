@@ -41,6 +41,9 @@ export class FieldView {
   private readonly cursorDot: Phaser.GameObjects.Arc;
   private readonly dim: Phaser.GameObjects.Rectangle;
 
+  /** Pulse radius the cursor ring was last styled for. */
+  private cursorRadius = -1;
+
   private sweeping = false;
   private sweepTime = 0;
   private sweepTargetX = 0;
@@ -212,9 +215,15 @@ export class FieldView {
     }
     this.updateCrystals(state, dt);
     this.updatePieces(state);
-    this.cursorRing
-      .setPosition(cursorX, cursorY)
-      .setScale(state.stats.pulseRadius / RING_BASE_RADIUS);
+    const radius = state.stats.pulseRadius;
+    if (radius !== this.cursorRadius) {
+      // The stroke scales with the ring, so restyle it to stay 2 px at any radius.
+      this.cursorRadius = radius;
+      this.cursorRing
+        .setScale(radius / RING_BASE_RADIUS)
+        .setStrokeStyle((2 * RING_BASE_RADIUS) / radius, palette.accent, 0.35);
+    }
+    this.cursorRing.setPosition(cursorX, cursorY);
     this.cursorDot.setPosition(cursorX, cursorY);
   }
 

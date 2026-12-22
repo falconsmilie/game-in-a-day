@@ -8,7 +8,7 @@ Four milestones, each on its own branch, each ending at a gate where Shane plays
 |---|---|---|---|
 | 1 | Scaffold and core toy | `m1-core-toy` | Accepted |
 | 2 | Meta loop and content | `m2-meta-content` | Accepted |
-| 3 | Feel and look | `m3-feel-look` | In progress |
+| 3 | Feel and look | `m3-feel-look` | At gate |
 | 4 | Balance, performance, ship | `m4-ship` | Not started |
 
 States: Not started, In progress, At gate, Changes requested, Accepted.
@@ -226,10 +226,109 @@ _Agent fills this in, then stops._
 
 _Agent fills this in, then stops._
 
-- Feel list coverage (row, file):
-- `npm run verify` result:
+- Built:
+  - All nine tasks. The game looks and sounds complete from Title to Win; whether it looks and sounds good is the gate question, and is yours.
+  - Feel: every row of the SPEC 8 list, mapped to its file below. New on the field: floating damage numbers (gold and larger for a crit), jagged Chain Lightning arcs, drone beams, a glow on every shatter, blast and pickup, shard pieces that stretch into streaks as the magnet pulls them, a sparkle on a Gilded spawn, chips and a ring each time the Core loses a quarter of its HP, and the Core break (white flash, 240 particles in five blasts, 1.5 s of slow motion).
+  - Look: final crystal textures (a lit face, a shaded face, a glint; a hot centre on Volatile, a star on Gilded, a bright heart in the Core), the Prism's hue cycle, breathing glows, a starfield backdrop, and camera bloom on High quality.
+  - Type and screens: Rajdhani and JetBrains Mono through Fontsource. The HUD strip, Title, Results, Tree, Win and pause screens are laid out on shared text styles, panels and buttons. The HUD strip has mute and pause buttons.
+  - Sound: 15 ZzFX sounds, one per Audio cell of the feel list, with the shatter pitch ramp and the combo chime. M mutes on every screen.
+  - Tuning panel: a slider for every feel value (47 sliders), and "Copy as JSON" copies them all.
+  - The rules in `src/rules` did not change, apart from three additions the view reads: `formatDamage` and `formatClock` in `format.ts`, the view-only `shimmer` flag in the crystal table, and the feel values in `balance.ts`. `run.ts`, `stats.ts`, `upgrades.ts` and the simulation are untouched, so the balance numbers are the same as at Gate B.
+- How to run:
+  - `npm run dev`, then open http://localhost:5173. Or `npm run build`, `npx vite preview`, and open http://localhost:4173.
+  - The tuning panel (dev build only) is now bottom left and starts folded: click "Tuning" to open it. The backquote key hides and shows it. The feel folders start closed.
+  - To see the late game without playing to it, open the page with `?debug=1` (the dev build has the hook already) and paste in the browser console: `for (const id of ['power','quick','flaw','fracture','overcharge','wide','chain','shock','seeds','giant','value','magnet','gilded','momentum','rich','time','dense','drones','deep','overtime']) __plinkplinkboom.setLevel(id, 99)`. Add `__plinkplinkboom.setLevel('core', 1)` to put the Core in the next run. Both save, so use "Reset progress" afterwards.
+  - Esc pauses. M mutes. Space or Enter is the primary action on every screen.
+- Branch: `m3-feel-look` already existed when the kickoff came, at the same commit as local `main` (`4e0677d`), so I continued on it; that is the branch from `main` the kickoff asks for. `main` held all of Milestone 2 and the render-size task. `origin/main` is two commits behind local `main`. I pushed nothing.
+- Feel list coverage (row, file). Every event is turned into feedback in `present()` in `src/scenes/Run.ts`, one `case` per event, except the two Tree rows. The sounds are rows in `src/audio/sounds.ts`, played by `src/audio/sfx.ts`.
+
+  | Row | Visual | Audio |
+  |---|---|---|
+  | Pulse fires | `src/view/fieldView.ts`: `ring()`, `updateRings()`. Grows to the pulse radius and fades in 0.18 s; heavier for a giant pulse | `tick`, only when the pulse hit nothing |
+  | Hit | `fieldView.ts`: `hitCrystal()`, `updateCrystals()`. White for 60 ms, squash to 90% and back in 100 ms | `hit`, once per pulse that connects |
+  | Crit | `fieldView.ts`: `damageNumber()`, gold and 28 px against 18 px; glyphs from `src/view/numberFont.ts` | `crit`, in place of `hit` |
+  | Shatter | `fieldView.ts`: `shatter()`, `burst()` (8 to 14 particles in the crystal's colour, plus a glow); pieces fly out in `updatePieces()` from the scatter in `src/rules/run.ts`; `shakeField()` in `Run.ts`, 5 px | `shatter`, pitched by `shatterRate()` in `src/audio/pitch.ts`: one semitone per 5 combo, up to 12 |
+  | Volatile blast | `Run.ts` `Blast` case: `fieldView.ring()` in orange to 120 px and `flare()`; `shakeField()`, 5 px | `blast` |
+  | Chain arc | `fieldView.ts`: `arc()`, 80 ms; the jagged lines are drawn by `drawBolts()` in `src/view/textures.ts` | `zap` |
+  | Shard collected | `fieldView.ts`: `updatePieces()` stretches a pulled piece toward the cursor; `src/view/hud.ts`: `popShards()` and the counter in `update()` | `collect` |
+  | Combo passes each 10 | `hud.ts`: `comboMilestone()` (pulse) and the tint steps in `update()` | `chime`, pitched by `chimeRate()` in `pitch.ts` |
+  | Gilded spawns | `fieldView.ts`: `sparkle()` (ten small stars and a glow) | `ping` |
+  | 5 s left | `hud.ts`: `update()` turns the timer bar red and pulses it | `warn`, on each `TimeWarning` event |
+  | Time-up | `fieldView.ts`: `beginSweep()`, `updateSweep()` (pieces fly to the counter, field dims) | `timeup` |
+  | Purchase | `src/scenes/Tree.ts`: `buy()` pops the node, `runLights()` sends a light along each link to it, `showBank()` counts the bank down | `buy` |
+  | Cannot afford | `Tree.ts`: `buy()` sets the node shaking, drawn in `update()` | `deny` |
+  | Core hit | `fieldView.ts`: `hitCrystal()` (flash), `updateCracks()` (one more crack at 75%, 50%, 25%), `coreCrack()` (chips, glow, ring) | `knock` |
+  | Core breaks | `Run.ts` `CoreBreak` case: flash on every camera, `shakeField()` 14 px; `fieldView.ts`: `coreBreak()`, `updateBreak()` (240 particles); slow motion from `coreBreakScale()` in `Run.ts` | `coreBreak` |
+
+  - Shared rules: at most one shatter sound per 40 ms is `minGapMs` in `sounds.ts`, enforced in `sfx.ts` (unit test). Screen shake respects the setting in `shakeField()` in `Run.ts` (smoke test). Damage numbers only for crits and for hits of 10% or more of max HP is `showsDamageNumber()` in `src/view/feedback.ts` (unit test).
+- Acceptance criteria:
+  - `npm run verify` passes.
+  - Every feel-list row is mapped above.
+  - Low quality and the Canvas fallback run with no errors: two smoke tests in `e2e/fallback.spec.ts` play the whole loop (run, pause, Results, Tree purchase, second run) on each. The Canvas test takes WebGL away before the page loads, so it is the real `Phaser.AUTO` fallback, with no bloom.
+- `npm run verify` result: passes (exit code 0).
+  - check: `tsc --noEmit` clean, Biome clean over 62 files, 293 of 293 unit tests pass in 14 files (253 in 10 files at the start of the milestone).
+  - sim: the same as at Gate B, because the rules did not change. Runs to win: weak 20, typical 16, strong 15. The same three SPEC 10 targets miss (first-run shards, upgrades after the first run, late-game shatter rate). Tuning is Milestone 4.
+  - build: `dist/` is 1,625 kB of JavaScript (439 kB gzipped), a 1.65 kB ZzFX chunk, 0.86 kB of CSS and eight font files: 68 kB of woff2, plus 64 kB of woff fallbacks that a current browser does not fetch. No Tweakpane code in it.
+  - smoke: 21 of 21 Playwright tests pass in Chromium with no console or page errors (11 at Gate B, 15 when this milestone was kicked off). New this milestone: Canvas fallback, Low quality, bloom follows Quality, the fonts are loaded and nothing is fetched from another host, sound plays after the first click, M mutes, Screen shake Off stops every shake, a late-game run stays inside the caps, and the Core explosion has 200 or more particles.
+  - Screenshots in `artifacts/`: `m3-title.png`, `m3-run-early.png`, `m3-run-late.png`, `m3-tree.png`, `m3-tree-late.png`, `m3-win.png`, and also `m3-results.png`, `m3-pause.png`, `m3-core.png`, `m3-run-1080p.png`, `m3-tree-1080p.png`, `m3-pause-low.png`, `m3-low-quality.png`, `m3-canvas-fallback.png`.
+- Measured:
+  - Frame time, late game (every upgrade at its maximum), pointer circling for 10 s, headless Chromium on software WebGL (SwiftShader). This is a CPU drawing every pixel, so it shows relative cost, not what a GPU does.
+
+    | Window | Quality | Canvas | Mean frame | 95th percentile |
+    |---|---|---|---|---|
+    | 1280x720 | High | 1280x720, bloom | 57.3 ms | 66.7 ms |
+    | 1920x1080 | High | 1920x1080, bloom | 123.6 ms | 150.0 ms |
+    | 2560x1440 | High | 2560x1440, bloom | 230.9 ms | 283.3 ms |
+    | 1280x720 | Low | 1280x720, no bloom | 22.7 ms | 33.4 ms |
+    | 1920x1080 | Low | 1280x720, no bloom | 27.3 ms | 33.4 ms |
+
+    Before this milestone's effects and bloom the same test gave 17.1, 30.6 and 51.4 ms at the three sizes. On the software renderer, bloom is most of the added cost on High, and Low costs about 6 ms more than it did.
+  - Caps: in the late-game smoke test live particles stayed at or under 600 and damage numbers at or under 40. The Core explosion reached 200 or more live particles.
+  - Sounds, built by ZzFX and measured from the samples (length, and pitch through the sound). None clips and none is silent.
+
+    | Sound | Length | Pitch |
+    |---|---|---|
+    | tick | 24 ms | 330 Hz |
+    | hit | 35 ms | about 680 Hz |
+    | crit | 68 ms | 1,230 Hz jumping to 1,500 Hz |
+    | shatter | 190 ms | noise, about 2,100 Hz |
+    | blast | 314 ms | 108 Hz falling to 51 Hz |
+    | zap | 70 ms | 1,400 Hz falling to 570 Hz |
+    | collect | 70 ms | 1,225 Hz jumping to 1,600 Hz |
+    | chime | 374 ms | 925 Hz, then 1,177 Hz |
+    | ping | 400 ms | 1,760 Hz |
+    | warn | 80 ms | about 520 Hz |
+    | timeup | 600 ms | 593 Hz falling to 270 Hz |
+    | buy | 224 ms | 536 Hz, then 785 Hz |
+    | deny | 110 ms | about 110 Hz |
+    | knock | 150 ms | about 70 Hz |
+    | coreBreak | 1,580 ms | noise, about 1,800 Hz, with an echo |
 - Known issues:
+  - **I cannot hear or see the result.** The 15 sounds are ZzFX parameters chosen from the numbers above; none has been heard. I checked layouts, overlaps and that each effect draws from screenshots, not whether they look good.
+  - **Bloom is costly on a software renderer** (table above), and the automatic switch to Low is a Milestone 4 task. On a machine with a GPU I expect it to be cheap, but I have not measured one. If High stutters in a large window, set Quality to Low in the pause overlay and tell me the size of the window.
+  - **I changed three time budgets in the smoke tests.** With bloom on, the software renderer the tests use holds about 21 fps at 1280x720 and 9 fps at 1920x1080, and Phaser caps the frame delta for its first 120 frames, so the game runs slower than the clock there. "Plays 10 seconds" now plays until the run timer has dropped by 10 s, and the two waits for a Common crystal to shatter went from 8 s to 30 s. Every assertion is the same or tighter. Bloom stays on in the tests. When Milestone 4 adds the automatic switch to Low, these tests will trip it and will need a way to hold High.
+  - The late game is busy. The damage-number rule in SPEC 8 lets most late-game hits show a number, so the cap of 40 is reached and ordinary numbers are dropped. "Damage numbers: min share of HP" in the panel changes it.
+  - A Gilded crystal that is on the field when a run starts gets no sparkle and no ping: the starting field is filled before the first step, so there is no spawn event for it.
+  - On the Canvas fallback there is no bloom, and particles are drawn untinted (white). Phaser applies particle tint on WebGL only.
+  - Tree node marks are still two letters, not icons. The tooltip still covers neighbouring nodes while it shows.
+  - Still true from Gate B: late in the game the combo never drops, so the multiplier sits at its cap; a win skips the Results screen; the game pauses whenever the window loses focus.
+  - In dev, the folded tuning panel covers the key hint at the bottom left of the Title and Win screens. The backquote key hides it.
+  - Headless Chromium on SwiftShader sometimes logs one WebGL warning at boot ("glBlitFramebufferANGLE: Blit feedback loop"), in some loads and not in others. Phaser's source never calls that function and nothing is missing from the picture, so I take it for the browser's own canvas handling on the software renderer. It is a warning, not an error, and I did not find its cause.
+  - The repository layout in `AGENTS.md` does not list the files this milestone added: `src/audio/sounds.ts`, `src/audio/pitch.ts`, `src/view/fonts.ts`, `src/view/ui.ts`, `src/view/numberFont.ts`, `src/view/feedback.ts`, `src/debug/tuned.ts`. I left `AGENTS.md` alone.
+  - I deleted the seven `m2-*.png` files in `artifacts/`: my smoke runs had overwritten them with Milestone 3 pictures. `artifacts/` is not in git.
+  - Only Chromium is tested. Firefox, WebKit and touch are Milestone 4.
+  - `uv.lock` is still in the folder, untracked and untouched.
 - Worth looking at while playing:
+  - The three gate questions. For "too loud, too busy or too shaky", each has sliders now: the Sound folder has a volume per sound, Particles and Damage numbers thin the field out, and Shake has the three sizes. Send back "Copy as JSON" and I will make the values the defaults.
+  - Sound first, because nothing here has been heard. The ones most likely to be wrong: `shatter` and `collect` (they play most often), `tick` (every pulse that hits nothing, at volume 0.15), `knock` (every pulse that hits the Core), and `coreBreak` (1.6 s long). Listen for the shatter pitch climbing with the combo, and whether an octave is too much.
+  - Bloom: threshold 0.6, blur 1.5 px, strength 0.7. The first thing to try if crystals look washed out is strength 0.4; if they look flat, 1.0. Compare with Quality Low, which has no bloom.
+  - Damage numbers at zero upgrades: every pulse on a Common shows "1". Helpful, or clutter? With "min share of HP" above 0.5 a pulse of 1 damage no longer shows on a Common, and only crits do.
+  - The late game with everything maxed (console line above): can you still tell where the pulse is and what it hit? `m3-run-late.png` is that screen.
+  - The Core fight and the break: the HP bar, the cracks at each quarter with their burst, then the flash and slow motion. Is 1.5 s the right length, and is the flash too much? Screen shake Off removes the shake, not the flash.
+  - The Prism's hue cycle (6 s a turn): does it still read as the white kind?
+  - Text: is every screen readable at a glance, at the size of your window? The Tree now has branch names; the locked requirements are in the label font.
+  - The Title line ("Sweep the pulse through the crystals. Bank the shards. Break the Core.") and the two-colour name are a first draft.
+  - The HUD mute and pause buttons: reachable without losing the pulse, or in the way?
 
 ---
 
@@ -347,7 +446,7 @@ Never cut: the feel list for hit, shatter and collect; saving; the Core and the 
 | 2026-12-22 | M3: a pulled shard piece turns to the cursor and stretches with its speed, up to four times its length. A pickup flashes a small glow at the cursor | "Piece streaks into the cursor" without a trail of extra sprites |
 | 2026-12-22 | M3: when the Core loses a quarter of its HP it throws 24 chips, glows, sends out a ring and shakes the screen by the blast amount, as well as gaining the crack | "Cracks grow at thresholds" should be noticed in the middle of a busy field |
 | 2026-12-22 | M3: Core break. Every camera flashes white for 600 ms, the field shakes 14 px, 240 particles go out in one large blast and four smaller ones, and the field plays at 30% speed, easing back to full speed over the last 40% of the 1.5 s. The field is not dimmed as it is at time-up. Numbers are in `balance.feel` (SPEC 8 updated) | SPEC 6 makes the slow motion view only: the run has already ended, so only what is drawn is slowed. A dimmed field would shade the explosion |
-| 2026-12-22 | M3: the particle cap of 600 is split between three emitters: 400 shatter sparks, 60 sparkles, 140 for the Core explosion | One emitter can only have one speed and life range; the three effects need different ones. The split keeps the total at the SPEC 13 cap |
+| 2026-12-22 | M3: the particle cap of 600 is split between three emitters: 390 shatter sparks, 60 sparkles, 150 for the Core explosion | One emitter can only have one speed and life range; the three effects need different ones. The split keeps the total at the SPEC 13 cap |
 | 2026-12-22 | M3: on the Tree, the bank counts toward its new value at 9 times the remaining gap per second (about a third of a second), and a light runs from each requirement, or from the hub, to the bought node in 220 ms | "A line of light runs to it, bank counts down" |
 | 2026-12-22 | M3: a crystal texture is a gradient-filled polygon whose one facet line splits it into a lit face and a shaded face, with a bright rim and a white sliver on its most lit corner. Extras come from the crystal table, not from kind names: a kind that blasts gets a hot centre, a kind with a lifetime gets a star, and the Core gets a bright heart | SPEC 7 asks for a polygon with one inner facet line; two faces make that line read as a cut. Reading the table keeps "a new crystal kind needs no scene change" true |
 | 2026-12-22 | M3: `shimmer` is a new view-only flag in the crystal table, set on the Prism. A shimmering crystal goes once round the hue wheel in 6 s, pale on the crystal (30% saturation) and stronger on its glow (70%), each one starting at a different hue | "White with a slow hue cycle" (SPEC 7). Pale keeps it reading as the white kind |
@@ -372,6 +471,8 @@ Never cut: the feel list for hit, shatter and collect; saving; the Core and the 
 | 2026-12-22 | M3: the tuning panel moved from the top right to the bottom left, starts folded to its title bar, grows upward and scrolls. The backquote key hides and shows it (SPEC 12 updated) | Top right is where the mute and pause buttons and "CORE BEST" are. The bottom left of every screen has no control; on the Title and Win screens the folded bar covers the key hint, which is what the backquote key is for |
 | 2026-12-22 | M3: the smoke tests save `m3-title.png`, `m3-run-early.png`, `m3-run-late.png`, `m3-tree.png`, `m3-tree-late.png`, `m3-win.png`, and also `m3-results.png`, `m3-pause.png`, `m3-core.png`, `m3-run-1080p.png`, `m3-tree-1080p.png`, `m3-pause-low.png`, `m3-low-quality.png` and `m3-canvas-fallback.png`. The late run is a new test: every upgrade at its maximum except Core Breaker, a scripted pointer for 6 s of game time, and a check that live particles stay at or under 600 and damage numbers at or under 40 | The task asks for five screenshots; the late run is also the first test of the SPEC 13 caps in the real build |
 | 2026-12-22 | M3: I deleted the seven `m2-*.png` files in `artifacts/` | The smoke tests wrote to those names until this task, so my runs today had overwritten them with Milestone 3 pictures under Milestone 2 names. `artifacts/` is not in git; `npm run smoke` on `m2-meta-content` makes the originals again |
+| 2026-12-22 | M3: frame time at the gate, late-game upgrades, pointer circling for 10 s, headless Chromium on software WebGL (SwiftShader). High: 57.3 ms mean at 1280x720, 123.6 ms at 1920x1080, 230.9 ms at 2560x1440. Low: 22.7 ms in a 1280x720 window, 27.3 ms in a 1920x1080 one. Before this milestone's effects and bloom: 17.1, 30.6 and 51.4 ms | Software rendering pays for every pixel of every pass on the CPU, so bloom is most of the High cost there. It shows the relative cost, not what a GPU does. The automatic switch to Low is a Milestone 4 task; until then a slow machine has to be set to Low by hand |
+| 2026-12-22 | M3: the rule for which hits show a damage number is `showsDamageNumber()` in `src/view/feedback.ts`, a pure function with a unit test; the share (10%) is `balance.feel.damageNumberShare` | It is one of the three shared rules of SPEC 8 and the only one that had no test |
 
 ## Questions for Shane
 

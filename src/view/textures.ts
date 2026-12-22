@@ -1,0 +1,132 @@
+import Phaser from 'phaser';
+import { CRYSTAL_KINDS } from '../rules/crystals';
+import { createRng, nextRange, type Rng } from '../rules/rng';
+import { palette } from './palette';
+
+/** Shape variants drawn per crystal kind. */
+export const CRYSTAL_VARIANTS = 3;
+/** Empty border around a crystal polygon, so its outline is never clipped. */
+const CRYSTAL_PAD = 4;
+/** The polygon pokes a little past the hit circle so the two cover about the same area. */
+const CRYSTAL_OVERDRAW = 1.12;
+
+export const TEX = {
+  glow: 'glow',
+  shard: 'shard',
+  spark: 'spark',
+} as const;
+
+export function crystalTexture(kind: number, variant: number): string {
+  return `crystal-${CRYSTAL_KINDS[kind].id}-${variant}`;
+}
+
+function shade(color: number, amount: number): number {
+  const c = Phaser.Display.Color.IntegerToColor(color);
+  const mix = (channel: number) =>
+    Math.round(amount >= 0 ? channel + (255 - channel) * amount : channel * (1 + amount));
+  return Phaser.Display.Color.GetColor(mix(c.red), mix(c.green), mix(c.blue));
+}
+
+/**
+ * An irregular convex polygon with 5 to 8 vertices. The vertices sit on a circle at
+ * jittered angles, which keeps the shape convex, then the circle is squeezed a little.
+ */
+function crystalPoints(rng: Rng, radius: number, centre: number): Phaser.Math.Vector2[] {
+  const count = 5 + Math.floor(nextRange(rng, 0, 4));
+  const stepAngle = Phaser.Math.TAU / count;
+  const start = nextRange(rng, 0, Phaser.Math.TAU);
+  const squeeze = nextRange(rng, 0.8, 0.95);
+  const tilt = nextRange(rng, 0, Math.PI);
+  const points: Phaser.Math.Vector2[] = [];
+  for (let i = 0; i < count; i++) {
+    const angle = start + i * stepAngle + nextRange(rng, -0.28, 0.28) * stepAngle;
+    const x = Math.cos(angle) * radius;
+    const y = Math.sin(angle) * radius * squeeze;
+    points.push(
+      new Phaser.Math.Vector2(
+        centre + x * Math.cos(tilt) - y * Math.sin(tilt),
+        centre + x * Math.sin(tilt) + y * Math.cos(tilt),
+      ),
+    );
+  }
+  return points;
+}
+
+function drawCrystals(scene: Phaser.Scene): void {
+  // A fixed seed: the same shapes on every boot, so screenshots are comparable.
+  const rng = createRng(20261222);
+  for (let kind = 0; kind < CRYSTAL_KINDS.length; kind++) {
+    const def = CRYSTAL_KINDS[kind];
+    const radius = def.radius * CRYSTAL_OVERDRAW;
+    const size = Math.ceil(radius * 2 + CRYSTAL_PAD * 2);
+    const centre = size / 2;
+    for (let variant = 0; variant < CRYSTAL_VARIANTS; variant++) {
+      const points = crystalPoints(rng, radius, centre);
+      const g = scene.make.graphics();
+      g.fillLinearGradient(0, 0, size, size, [
+        shade(def.color, 0.55),
+        { color: def.color, offset: 0.45 },
+        shade(def.color, -0.45),
+      ]);
+      g.fillPoints(points, true);
+
+      // One inner facet line between two vertices that are not neighbours.
+      const from = points[0];
+      const to = points[Math.floor(points.length / 2)];
+      g.lineStyle(1.5, shade(def.color, 0.7), 0.55);
+      g.lineBetween(from.x, from.y, to.x, to.y);
+
+      g.lineStyle(2, shade(def.color, 0.75), 0.95);
+      g.strokePoints(points, true);
+      g.generateTexture(crystalTexture(kind, variant), size, size);
+      g.destroy();
+    }
+  }
+}
+
+function drawGlow(scene: Phaser.Scene): void {
+  const size = 128;
+  const half = size / 2;
+  const g = scene.make.graphics();
+  g.fillRadialGradient(half, half, 0, half, [
+    { color: 0xffffff, alpha: 0.85 },
+    { color: 0xffffff, alpha: 0.3, offset: 0.4 },
+    { color: 0xffffff, alpha: 0 },
+  ]);
+  g.fillCircle(half, half, half);
+  g.generateTexture(TEX.glow, size, size);
+  g.destroy();
+}
+
+function drawShard(scene: Phaser.Scene): void {
+  const g = scene.make.graphics();
+  g.fillLinearGradient(0, 0, 0, 16, [0xffffff, palette.shards]);
+  g.fillPoints(
+    [
+      new Phaser.Math.Vector2(7, 0),
+      new Phaser.Math.Vector2(14, 8),
+      new Phaser.Math.Vector2(7, 16),
+      new Phaser.Math.Vector2(0, 8),
+    ],
+    true,
+  );
+  g.generateTexture(TEX.shard, 14, 16);
+  g.destroy();
+}
+
+/** White, so one emitter can be tinted to any crystal colour. */
+function drawSpark(scene: Phaser.Scene): void {
+  const g = scene.make.graphics();
+  g.fillStyle(0xffffff, 1);
+  g.fillTriangle(0, 10, 5, 0, 10, 10);
+  g.generateTexture(TEX.spark, 10, 10);
+  g.destroy();
+}
+
+/** Draws every texture the game uses. Called once, from the Boot scene. */
+export function generateTextures(scene: Phaser.Scene): void {
+  drawCrystals(scene);
+  drawGlow(scene);
+  drawShard(scene);
+  drawSpark(scene);
+}

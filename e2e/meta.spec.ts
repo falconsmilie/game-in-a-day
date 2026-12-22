@@ -312,8 +312,22 @@ test('a forced Core break reaches the Win screen', async ({ page }) => {
   await page.screenshot({ path: 'artifacts/m3-core.png' });
 
   await page.evaluate(() => window.__plinkplinkboom?.setTimeScale(12));
-  await waitForScene(page, 'Win', 45_000);
+  await page.waitForFunction(() => window.__plinkplinkboom?.getState().ended === true, null, {
+    timeout: 45_000,
+  });
   await page.evaluate(() => window.__plinkplinkboom?.setTimeScale(1));
+  // The explosion plays for 1.5 s before the Win screen. It has more than 200 particles
+  // (SPEC section 8) and never more than the cap of 600 (SPEC section 13).
+  let mostParticles = 0;
+  for (;;) {
+    const state = await getState(page);
+    if (state.scene !== 'Run') break;
+    mostParticles = Math.max(mostParticles, state.particles);
+    await page.waitForTimeout(40);
+  }
+  expect(mostParticles).toBeGreaterThanOrEqual(200);
+  expect(mostParticles).toBeLessThanOrEqual(600);
+  await waitForScene(page, 'Win', 20_000);
   await page.waitForTimeout(300);
   await page.screenshot({ path: 'artifacts/m3-win.png' });
   expect((await readSave(page))?.stats.won).toBe(true);

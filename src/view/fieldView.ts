@@ -56,9 +56,9 @@ const SWEEP_SECONDS = 0.45;
  * Hard cap on live particles (SPEC section 13), shared out between the three emitters:
  * shatter sparks, sparkles, and the Core explosion.
  */
-const MAX_SPARKS = 400;
+const MAX_SPARKS = 390;
 const MAX_GLINTS = 60;
-const MAX_BOOM = 140;
+const MAX_BOOM = 150;
 /** A pulled piece stretches toward the cursor: one more length per this much speed. */
 const STREAK_SPEED = 380;
 const STREAK_MAX = 4;

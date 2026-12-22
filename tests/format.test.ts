@@ -1,5 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { formatDamage, formatNumber } from '../src/rules/format';
+import { formatClock, formatDamage, formatNumber } from '../src/rules/format';
+
+describe('formatClock', () => {
+  it('shows minutes and seconds under an hour', () => {
+    expect(formatClock(0)).toBe('0:00');
+    expect(formatClock(5)).toBe('0:05');
+    expect(formatClock(65.9)).toBe('1:05');
+    expect(formatClock(754)).toBe('12:34');
+    expect(formatClock(3599)).toBe('59:59');
+  });
+
+  it('adds the hours from one hour on', () => {
+    expect(formatClock(3600)).toBe('1:00:00');
+    expect(formatClock(3723)).toBe('1:02:03');
+    expect(formatClock(36_000)).toBe('10:00:00');
+  });
+
+  it('never shows a negative time', () => {
+    expect(formatClock(-3)).toBe('0:00');
+  });
+});
 
 describe('formatDamage', () => {
   it('keeps one decimal for small hits and drops a trailing zero', () => {

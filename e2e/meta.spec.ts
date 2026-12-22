@@ -180,6 +180,46 @@ test('Esc pauses the run and Esc resumes it', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('Screen shake Off stops every shake, and the setting is saved', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openTitle(page);
+  await page.evaluate(() => window.__plinkplinkboom?.setSeed(21));
+  await clickGame(page, 640, 300);
+  await waitForScene(page, 'Run');
+
+  /** Parks on a Common crystal until one more crystal has shattered. */
+  const shatterOne = async () => {
+    const before = await getState(page);
+    const target = before.field.find((c) => c.kind === 'common');
+    if (!target) throw new Error('no Common crystal on the field');
+    await moveGame(page, target.x, target.y);
+    await page.waitForFunction(
+      (count) => (window.__plinkplinkboom?.getState().shattered ?? 0) > count,
+      before.shattered,
+      { timeout: 30_000 },
+    );
+  };
+
+  // On by default: a shatter shakes the screen.
+  await shatterOne();
+  const shaken = (await getState(page)).shakes;
+  expect(shaken).toBeGreaterThan(0);
+
+  await page.keyboard.press('Escape');
+  await waitForScene(page, 'Pause');
+  // The Screen shake row of the pause overlay.
+  await clickGame(page, 640, 452);
+  await page.keyboard.press('Escape');
+  await waitForScene(page, 'Run');
+  await shatterOne();
+  await shatterOne();
+  expect((await getState(page)).shakes).toBe(shaken);
+
+  const saved = await page.evaluate((key) => window.localStorage.getItem(key), SAVE_KEY);
+  expect(JSON.parse(saved ?? '{}').settings.shake).toBe(false);
+  expect(errors).toEqual([]);
+});
+
 test('M mutes: no sound starts while muted, and the setting survives a reload', async ({
   page,
 }) => {

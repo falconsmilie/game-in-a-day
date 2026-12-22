@@ -23,6 +23,16 @@ export function formatNumber(value: number): string {
   return truncated.toFixed(digits) + SUFFIXES[tier];
 }
 
+/** A length of time: 754 s -> "12:34", 3723 s -> "1:02:03". Fractions are dropped. */
+export function formatClock(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+  const hours = Math.floor(whole / 3600);
+  const minutes = Math.floor((whole % 3600) / 60);
+  const rest = pad(whole % 60);
+  return hours > 0 ? `${hours}:${pad(minutes)}:${rest}` : `${minutes}:${rest}`;
+}
+
 /**
  * A damage number: 0.5 -> "0.5", 3 -> "3", 12.7 -> "12", 1234 -> "1.23k". Small hits keep
  * one decimal, because half a point of damage is common early on. Rounded down, like

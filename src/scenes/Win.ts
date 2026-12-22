@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { balance } from '../rules/balance';
 import { CRYSTAL_KINDS, kindIndex } from '../rules/crystals';
-import { formatNumber } from '../rules/format';
+import { formatClock, formatNumber } from '../rules/format';
 import { game, resetProgress } from '../store';
 import { fitScene } from '../view/display';
 import { palette } from '../view/palette';
@@ -21,13 +21,6 @@ const CONFIRM_SECONDS = 4;
 const HEADING_Y = 150;
 const STATS_Y = 372;
 const BUTTONS_Y = 560;
-
-/** 754 seconds -> "12:34". */
-function clock(seconds: number): string {
-  const whole = Math.floor(seconds);
-  const minutes = Math.floor(whole / 60);
-  return `${minutes}:${String(whole % 60).padStart(2, '0')}`;
-}
 
 /**
  * Shown when the Core breaks: time to win, runs, total shards and best combo, then
@@ -75,7 +68,7 @@ export class WinScene extends Phaser.Scene {
 
     addPanel(this, width / 2, STATS_Y, 1040, 150);
     const columns = [width / 2 - 375, width / 2 - 125, width / 2 + 125, width / 2 + 375];
-    this.stat(columns[0], 'TIME TO WIN', clock(stats.playSeconds));
+    this.stat(columns[0], 'TIME TO WIN', formatClock(stats.playSeconds));
     this.stat(columns[1], 'RUNS', formatNumber(stats.runs));
     this.stat(columns[2], 'TOTAL SHARDS', formatNumber(stats.totalShards));
     this.stat(columns[3], 'BEST COMBO', formatNumber(stats.bestCombo));

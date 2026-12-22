@@ -206,7 +206,7 @@ _Agent fills this in, then stops._
 - [x] Camera bloom with the WebGL guard, tied to the Quality setting.
 - [x] Fonts through Fontsource. HUD, Results, Tree, Title, Win and pause screens laid out and styled.
 - [x] Full ZzFX sound set, the combo pitch ramp, sound throttling, mute.
-- [ ] Screen shake setting. Compact number formatting everywhere.
+- [x] Screen shake setting. Compact number formatting everywhere.
 - [ ] Feel values added to the tuning panel: shake sizes, particle counts, flash and squash timings, ring timings, volumes.
 - [ ] Screenshots of Title, an early run, a late run, Tree and Win saved to `artifacts/` by the smoke tests.
 
@@ -366,6 +366,8 @@ Never cut: the feel list for hit, shatter and collect; saving; the Core and the 
 | 2026-12-22 | M3: ZzFX builds the samples, and `src/audio/sfx.ts` plays them: each sound is put into an AudioBuffer once and has its own gain node, and all of them go through one master gain. Mute sets the master gain to 0 | `ZZFX.playSamples` copies the samples into a new buffer and makes two more nodes on every play, up to 25 times a second late in the game. Closing the master gain also cuts a sound that is still ringing, such as the 1.6 s Core break |
 | 2026-12-22 | M3: M mutes on every screen, not only in a run. The Title and Win screens say "M  sound on" or "off" bottom left; the Tree shows "MUTED (M)"; the HUD has the mute button; the pause overlay has its row | SPEC 3 lists M with the other keys, with no screen named |
 | 2026-12-22 | M3: the debug hook's `getState()` also reports `quality`, `bloom`, `muted`, `audio` (ready, sounds started), `particles` and `damageNumbers` | So the smoke tests can check the bloom guard, the mute setting and that sound really plays in the built game |
+| 2026-12-22 | M3: every screen shake goes through one function in the Run scene, which checks the Screen shake setting: shatter, Volatile blast, Core crack and Core break. The debug hook counts shakes, and a smoke test checks the count stops with the setting off. The node shake on a refused purchase is not a screen shake and is not affected | "Screen shake respects the setting" (SPEC 8). One function is how the next shake that gets added is covered too |
+| 2026-12-22 | M3: number audit. Every shard count, cost, crystal count, combo count and run count on screen goes through `formatNumber`, damage numbers through `formatDamage`, and the time to win through the new `formatClock` (12:34, or 1:02:03 from one hour). Left as they are: percentages, upgrade levels, the combo multiplier (two decimals, at most x4.50) and the effect sizes in tooltips, which never reach 1,000 | "Compact number formatting everywhere". The Win screen built its own clock; it is in `src/rules/format.ts` now, with a unit test |
 
 ## Questions for Shane
 

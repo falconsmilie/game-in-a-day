@@ -43,6 +43,8 @@ export interface DebugState {
   /** Live particles and damage numbers in the run, to check the SPEC 13 caps. */
   particles: number;
   damageNumbers: number;
+  /** Screen shakes started in this run. Stays at 0 with the Screen shake setting off. */
+  shakes: number;
   /** Where each crystal is, so a test can aim the pointer. */
   field: DebugCrystal[];
 }
@@ -126,6 +128,7 @@ export function installDebugHook(phaser: Phaser.Game): void {
         muted: game.settings.muted,
         particles: view?.particles ?? 0,
         damageNumbers: view?.damageNumbers ?? 0,
+        shakes: view?.shakes ?? 0,
         field,
       };
     },

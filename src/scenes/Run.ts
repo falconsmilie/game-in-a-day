@@ -50,6 +50,8 @@ export class RunScene extends Phaser.Scene {
   private shownMuted = false;
   /** Cracks the Core shows so far this run, to tell when it gains one. */
   private coreStage = 0;
+  /** Screen shakes started this run, for the debug hook. */
+  private shakes = 0;
   /** The bloom filters on the playfield camera, or null without WebGL. */
   private bloom: Phaser.Types.Actions.AddEffectBloomReturn | null = null;
 
@@ -65,6 +67,7 @@ export class RunScene extends Phaser.Scene {
     this.resultsShown = false;
     this.summary = null;
     this.coreStage = 0;
+    this.shakes = 0;
 
     // Two cameras, so screen shake moves the field and leaves the HUD readable.
     const world = this.add.layer();
@@ -131,8 +134,12 @@ export class RunScene extends Phaser.Scene {
   }
 
   /** What is on screen right now that the rules do not know about, for the debug hook. */
-  getViewCounts(): { particles: number; damageNumbers: number } {
-    return { particles: this.field.particleCount, damageNumbers: this.field.numberCount };
+  getViewCounts(): { particles: number; damageNumbers: number; shakes: number } {
+    return {
+      particles: this.field.particleCount,
+      damageNumbers: this.field.numberCount,
+      shakes: this.shakes,
+    };
   }
 
   /** True while the bloom pass is drawing: WebGL and High quality. */
@@ -261,9 +268,13 @@ export class RunScene extends Phaser.Scene {
     return feel.coreBreakSlowScale + (1 - feel.coreBreakSlowScale) * t;
   }
 
-  /** Shakes the playfield by `pixels`, unless the player has turned screen shake off. */
+  /**
+   * Shakes the playfield by `pixels`, unless the player has turned screen shake off. Every
+   * shake in the game goes through here, so the setting covers all of them.
+   */
   private shakeField(pixels: number): void {
     if (pixels <= 0 || !game.settings.shake) return;
+    this.shakes++;
     // Camera shake takes a fraction of the view per axis; this makes it whole pixels.
     this.shake.set(pixels / balance.field.width, pixels / balance.field.height);
     this.cameras.main.shake(balance.feel.shakeSeconds * 1000, this.shake, true);

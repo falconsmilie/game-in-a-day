@@ -15,6 +15,7 @@ import {
 import { deriveStats } from '../rules/stats';
 import { session } from '../session';
 import { game, saveGame } from '../store';
+import { fitScene, renderScale } from '../view/display';
 import { FieldView } from '../view/fieldView';
 import { Hud } from '../view/hud';
 import { palette } from '../view/palette';
@@ -63,6 +64,7 @@ export class RunScene extends Phaser.Scene {
     this.field = new FieldView(this, world);
     this.hud = new Hud(this, hudLayer);
     this.cameras.main.ignore(hudLayer);
+    // A camera is sized in canvas pixels, which is what this.scale holds.
     this.cameras.add(0, 0, this.scale.width, this.scale.height).ignore(world);
 
     this.field.showAll(this.state);
@@ -70,8 +72,9 @@ export class RunScene extends Phaser.Scene {
     // Start under the real pointer if it has been used, else where the rules put it.
     const pointer = this.input.activePointer;
     this.pointerSeen = pointer.x !== 0 || pointer.y !== 0;
-    this.pointerInput.x = this.pointerSeen ? pointer.x : this.state.cursorX;
-    this.pointerInput.y = this.pointerSeen ? pointer.y : this.state.cursorY;
+    // Pointer positions are in canvas pixels; the rules work in game pixels.
+    this.pointerInput.x = this.pointerSeen ? pointer.x / renderScale() : this.state.cursorX;
+    this.pointerInput.y = this.pointerSeen ? pointer.y / renderScale() : this.state.cursorY;
     this.input.on(Phaser.Input.Events.POINTER_MOVE, this.onPointer, this);
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.onPointerDown, this);
     this.input.setDefaultCursor('crosshair');
@@ -90,6 +93,7 @@ export class RunScene extends Phaser.Scene {
       gameEvents.off(Phaser.Core.Events.BLUR, this.pauseRun, this);
       gameEvents.off(Phaser.Core.Events.HIDDEN, this.pauseRun, this);
     });
+    fitScene(this);
   }
 
   /** The live run, for the debug hook. */
@@ -144,8 +148,9 @@ export class RunScene extends Phaser.Scene {
     this.field.lowQuality = game.settings.quality === 'low';
 
     if (this.pointerSeen) {
-      this.pointerInput.x = this.input.activePointer.x;
-      this.pointerInput.y = this.input.activePointer.y;
+      const toGame = 1 / renderScale();
+      this.pointerInput.x = this.input.activePointer.x * toGame;
+      this.pointerInput.y = this.input.activePointer.y * toGame;
     }
 
     // A time scale above 1 takes several rule steps, each still at most MAX_DT.
@@ -256,7 +261,7 @@ export class RunScene extends Phaser.Scene {
     }
     if (shakePx > 0 && game.settings.shake) {
       // Camera shake takes a fraction of the view per axis; this makes it whole pixels.
-      this.shake.set(shakePx / this.scale.width, shakePx / this.scale.height);
+      this.shake.set(shakePx / balance.field.width, shakePx / balance.field.height);
       this.cameras.main.shake(feel.shakeSeconds * 1000, this.shake, true);
     }
   }

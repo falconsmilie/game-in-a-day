@@ -125,6 +125,15 @@ export const balance = {
     /** No other crystal spawns with any part of it this close to the Core's centre. */
     clearance: 150,
   },
+  /** How large the game is drawn (SPEC section 3). The rules never read these. */
+  render: {
+    /** Most canvas pixels per game pixel: 2 is a 2560x1440 canvas. */
+    maxScale: 2,
+    /** The render scale moves in steps of this size. */
+    scaleStep: 0.25,
+    /** A window this little past a step stays on that step. */
+    tolerance: 0.08,
+  },
   /** View-side feedback values. The rules never read these. */
   feel: {
     shatterShake: 5,

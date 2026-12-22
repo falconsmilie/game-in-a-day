@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { toggleMuted } from '../audio/sfx';
+import { balance } from '../rules/balance';
 import { game, resetProgress, saveGame } from '../store';
+import { fitScene, updateRenderScale } from '../view/display';
 import { css, fonts, palette } from '../view/palette';
 
 export interface PauseData {
@@ -31,7 +33,7 @@ export class PauseScene extends Phaser.Scene {
   }
 
   create(data: PauseData): void {
-    const { width, height } = this.scale;
+    const { width, height } = balance.field;
     this.from = data.from;
     this.confirmLeft = 0;
     this.input.setDefaultCursor('default');
@@ -69,6 +71,7 @@ export class PauseScene extends Phaser.Scene {
       keyboard.on(`${keyDown}ENTER`, this.onResumeKey, this);
       keyboard.on(`${keyDown}M`, this.onMuteKey, this);
     }
+    fitScene(this);
   }
 
   override update(_time: number, deltaMs: number): void {
@@ -79,7 +82,7 @@ export class PauseScene extends Phaser.Scene {
 
   private row(y: number, label: string, onClick: () => void): Phaser.GameObjects.Text {
     const text = this.add
-      .text(this.scale.width / 2, y, label, {
+      .text(balance.field.width / 2, y, label, {
         fontFamily: fonts.heading,
         fontSize: 26,
         color: css(palette.uiText),
@@ -117,6 +120,8 @@ export class PauseScene extends Phaser.Scene {
   private toggleQuality(): void {
     game.settings.quality = game.settings.quality === 'low' ? 'high' : 'low';
     saveGame();
+    // Quality decides how large the game is drawn, so the canvas may change size here.
+    updateRenderScale(this.game);
     this.refresh();
   }
 

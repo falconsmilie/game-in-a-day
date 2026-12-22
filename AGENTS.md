@@ -102,7 +102,8 @@ When those guides and your memory disagree, the guides win. Do not copy Phaser 3
 - `Phaser.Math.PI2` and `Phaser.Geom.Point` are gone. `Phaser.Math.TAU` is 2 pi. Use `Phaser.Math.Vector2`.
 - Use event constants such as `Phaser.Input.Events.POINTER_MOVE`, not strings.
 - Remove listeners you added to long-lived emitters (`scale`, `game.events`, `registry`) on the scene's `SHUTDOWN` event.
-- Set `width: 1280` and `height: 720` explicitly, and position from `this.scale.width` and `this.scale.height`.
+- The layout is 1280x720 (`balance.field`). The canvas is that times the render scale (SPEC section 3, `src/view/display.ts`), so `this.scale.width` and `this.scale.height` are canvas pixels, not layout sizes. Position from `balance.field`, divide `pointer.x` and `pointer.y` by `renderScale()` to get a game position, and call `fitScene(this)` at the end of every scene's `create`.
+- Draw generated textures at `TEXTURE_SCALE` and show them at `SPRITE_SCALE` (`src/view/textures.ts`).
 
 ## Performance rules
 

@@ -10,6 +10,16 @@ const CRYSTAL_PAD = 4;
 /** The polygon pokes a little past the hit circle so the two cover about the same area. */
 const CRYSTAL_OVERDRAW = 1.12;
 
+/**
+ * Every texture is drawn at this many times its size in the game, and shown at
+ * SPRITE_SCALE, so it stays sharp up to the largest render scale (`balance.render`).
+ */
+export const TEXTURE_SCALE = 2;
+/** Scale that shows a generated texture at its size in the game. */
+export const SPRITE_SCALE = 1 / TEXTURE_SCALE;
+/** Width of the glow texture, in game pixels. */
+export const GLOW_SIZE = 128;
+
 export const TEX = {
   glow: 'glow',
   shard: 'shard',
@@ -23,6 +33,17 @@ const CRACK_SEGMENTS = 6;
 
 export function crystalTexture(kind: number, variant: number): string {
   return `crystal-${CRYSTAL_KINDS[kind].id}-${variant}`;
+}
+
+/** A Graphics that draws in game pixels and bakes at TEXTURE_SCALE. */
+function pen(scene: Phaser.Scene): Phaser.GameObjects.Graphics {
+  return scene.make.graphics().scaleCanvas(TEXTURE_SCALE, TEXTURE_SCALE);
+}
+
+/** Bakes what `g` drew into a texture of `width` x `height` game pixels. */
+function bake(g: Phaser.GameObjects.Graphics, key: string, width: number, height: number): void {
+  g.generateTexture(key, Math.ceil(width * TEXTURE_SCALE), Math.ceil(height * TEXTURE_SCALE));
+  g.destroy();
 }
 
 function shade(color: number, amount: number): number {
@@ -67,7 +88,7 @@ function drawCrystals(scene: Phaser.Scene): void {
     const centre = size / 2;
     for (let variant = 0; variant < CRYSTAL_VARIANTS; variant++) {
       const points = crystalPoints(rng, radius, centre);
-      const g = scene.make.graphics();
+      const g = pen(scene);
       g.fillLinearGradient(0, 0, size, size, [
         shade(def.color, 0.55),
         { color: def.color, offset: 0.45 },
@@ -83,28 +104,26 @@ function drawCrystals(scene: Phaser.Scene): void {
 
       g.lineStyle(2, shade(def.color, 0.75), 0.95);
       g.strokePoints(points, true);
-      g.generateTexture(crystalTexture(kind, variant), size, size);
-      g.destroy();
+      bake(g, crystalTexture(kind, variant), size, size);
     }
   }
 }
 
 function drawGlow(scene: Phaser.Scene): void {
-  const size = 128;
+  const size = GLOW_SIZE;
   const half = size / 2;
-  const g = scene.make.graphics();
+  const g = pen(scene);
   g.fillRadialGradient(half, half, 0, half, [
     { color: 0xffffff, alpha: 0.85 },
     { color: 0xffffff, alpha: 0.3, offset: 0.4 },
     { color: 0xffffff, alpha: 0 },
   ]);
   g.fillCircle(half, half, half);
-  g.generateTexture(TEX.glow, size, size);
-  g.destroy();
+  bake(g, TEX.glow, size, size);
 }
 
 function drawShard(scene: Phaser.Scene): void {
-  const g = scene.make.graphics();
+  const g = pen(scene);
   g.fillLinearGradient(0, 0, 0, 16, [0xffffff, palette.shards]);
   g.fillPoints(
     [
@@ -115,17 +134,15 @@ function drawShard(scene: Phaser.Scene): void {
     ],
     true,
   );
-  g.generateTexture(TEX.shard, 14, 16);
-  g.destroy();
+  bake(g, TEX.shard, 14, 16);
 }
 
 /** White, so one emitter can be tinted to any crystal colour. */
 function drawSpark(scene: Phaser.Scene): void {
-  const g = scene.make.graphics();
+  const g = pen(scene);
   g.fillStyle(0xffffff, 1);
   g.fillTriangle(0, 10, 5, 0, 10, 10);
-  g.generateTexture(TEX.spark, 10, 10);
-  g.destroy();
+  bake(g, TEX.spark, 10, 10);
 }
 
 /** Jagged dark lines from near the centre of the Core to near its rim. */
@@ -136,7 +153,7 @@ function drawCoreCracks(scene: Phaser.Scene): void {
   const centre = size / 2;
   const rng = createRng(75000);
   for (const key of CORE_CRACKS) {
-    const g = scene.make.graphics();
+    const g = pen(scene);
     g.lineStyle(3, palette.background, 0.85);
     for (let line = 0; line < CRACK_LINES; line++) {
       const angle = nextRange(rng, 0, Phaser.Math.TAU);
@@ -150,8 +167,7 @@ function drawCoreCracks(scene: Phaser.Scene): void {
       }
       g.strokePoints(points, false);
     }
-    g.generateTexture(key, size, size);
-    g.destroy();
+    bake(g, key, size, size);
   }
 }
 

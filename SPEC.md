@@ -36,7 +36,10 @@ Pause overlay (Esc, or the tab losing focus): Resume, Mute, Quality (High or Low
 
 ## 3. Canvas and input
 
-- Logical size 1280x720, scaled to fit the window and centred, keeping the aspect ratio.
+- Logical size 1280x720, scaled to fit the window and centred, keeping the aspect ratio. Every position, size and input in this file is in these 1280x720 game pixels.
+- On High quality the game is drawn at about the size it is shown at, so it stays sharp in a large window. The canvas is 1280x720 times a render scale: the window's scale times the device pixel ratio, rounded up to the next 0.25, from 1 up to at most 2 (a 2560x1440 canvas). A window less than 0.08 past a step stays on that step. A 1920x1080 window gives 1.5.
+- On Low quality the canvas is always 1280x720 and the browser stretches it.
+- The render scale follows the window and the Quality setting while the game runs.
 - The top 80 px is the HUD strip. The playfield is the remaining 1280x640, with crystals kept 40 px inside its edges.
 - Input is the pointer position only (mouse move, or touch drag). The pulse centre follows the pointer exactly, with no smoothing. There is no click-to-attack.
 - Keys: Space or Enter for the primary action, Esc to pause, M to mute.
@@ -286,7 +289,8 @@ The tuning panel (Tweakpane, dev builds only) has live sliders for the run rules
 - 60 fps with the worst-case field: 54 crystals, 400 shard pieces, 600 particles.
 - Hard caps: 400 shard pieces (overflow is banked at once), 600 particles, 40 damage numbers.
 - Pool every repeated object. No allocations inside per-frame loops.
-- Low quality halves particle counts and turns bloom off. If the average frame rate stays under 45 for 3 seconds, switch to Low once and say so on screen.
+- The 60 fps budget is for a 1280x720 canvas. High quality in a larger window draws up to four times as many pixels (section 3); Low quality and the automatic switch below are what protect a slow machine.
+- Low quality halves particle counts, turns bloom off and draws at 1280x720. If the average frame rate stays under 45 for 3 seconds, switch to Low once and say so on screen.
 
 ## 14. Stretch, only after the final gate
 

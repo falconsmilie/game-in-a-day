@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
+import { balance } from '../rules/balance';
 import { formatNumber } from '../rules/format';
 import { game, resetProgress } from '../store';
+import { fitScene } from '../view/display';
 import { css, fonts, palette } from '../view/palette';
 
 /** "New game" asks again, and the second click has to come within this long. */
@@ -27,7 +29,7 @@ export class WinScene extends Phaser.Scene {
   }
 
   create(): void {
-    const { width, height } = this.scale;
+    const { width, height } = balance.field;
     const stats = game.stats;
     this.confirmLeft = 0;
     this.input.setDefaultCursor('default');
@@ -71,6 +73,7 @@ export class WinScene extends Phaser.Scene {
     const keyDown = Phaser.Input.Keyboard.Events.KEY_DOWN;
     this.input.keyboard?.on(`${keyDown}SPACE`, this.onPrimaryKey, this);
     this.input.keyboard?.on(`${keyDown}ENTER`, this.onPrimaryKey, this);
+    fitScene(this);
   }
 
   override update(_time: number, deltaMs: number): void {
@@ -82,7 +85,7 @@ export class WinScene extends Phaser.Scene {
   }
 
   private stat(x: number, label: string, value: string): void {
-    const y = this.scale.height / 2;
+    const y = balance.field.height / 2;
     this.add
       .text(x, y - 30, label, {
         fontFamily: fonts.heading,

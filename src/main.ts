@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { installDebugHook } from './debug/hook';
+import { balance } from './rules/balance';
 import { BootScene } from './scenes/Boot';
 import { PauseScene } from './scenes/Pause';
 import { ResultsScene } from './scenes/Results';
@@ -7,6 +8,11 @@ import { RunScene } from './scenes/Run';
 import { TitleScene } from './scenes/Title';
 import { TreeScene } from './scenes/Tree';
 import { WinScene } from './scenes/Win';
+import { initRenderScale, installDisplay } from './view/display';
+
+// The layout is 1280x720. The canvas is that times the render scale, which follows the
+// window size and the Quality setting (SPEC section 3).
+const startScale = initRenderScale();
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -19,12 +25,14 @@ const game = new Phaser.Game({
     parent: 'game',
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
-    width: 1280,
-    height: 720,
+    width: balance.field.width * startScale,
+    height: balance.field.height * startScale,
   },
   // Later scenes draw on top, so the overlays come after the scenes they cover.
   scene: [BootScene, TitleScene, RunScene, ResultsScene, TreeScene, WinScene, PauseScene],
 });
+
+installDisplay(game);
 
 // The debug hook is always on in dev, and in a production build only with ?debug=1.
 if (import.meta.env.DEV || new URLSearchParams(window.location.search).get('debug') === '1') {

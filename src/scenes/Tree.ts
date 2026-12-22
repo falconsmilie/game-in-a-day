@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { playSound, toggleMuted } from '../audio/sfx';
+import { balance } from '../rules/balance';
 import { formatNumber } from '../rules/format';
 import {
   cost,
@@ -14,8 +15,9 @@ import {
   upgradeDef,
 } from '../rules/upgrades';
 import { game, saveGame } from '../store';
+import { fitScene } from '../view/display';
 import { branchColors, css, fonts, palette } from '../view/palette';
-import { TEX } from '../view/textures';
+import { GLOW_SIZE, SPRITE_SCALE, TEX } from '../view/textures';
 
 const NODE_RADIUS = 26;
 const CAPSTONE_RADIUS = 36;
@@ -28,7 +30,6 @@ const TOOLTIP_PAD = 12;
 const PIP_WIDTH = 8;
 const PIP_HEIGHT = 6;
 const PIP_GAP = 2;
-const GLOW_TEXTURE_SIZE = 128;
 
 const DEPTH = { links: 0, glow: 1, node: 2, label: 3, pips: 3, ui: 5, tooltip: 10 };
 
@@ -87,7 +88,7 @@ export class TreeScene extends Phaser.Scene {
   }
 
   create(): void {
-    const { width, height } = this.scale;
+    const { width, height } = balance.field;
     this.nodes = [];
     this.hovered = null;
     this.held = null;
@@ -96,7 +97,7 @@ export class TreeScene extends Phaser.Scene {
     this.input.setDefaultCursor('default');
 
     this.add.rectangle(0, 0, width, TOP_STRIP, palette.hudStrip, 1).setOrigin(0);
-    this.add.image(40, TOP_STRIP / 2, TEX.shard).setScale(1.7);
+    this.add.image(40, TOP_STRIP / 2, TEX.shard).setScale(1.7 * SPRITE_SCALE);
     this.bankText = this.add
       .text(66, TOP_STRIP / 2, '0', {
         fontFamily: fonts.numbers,
@@ -158,6 +159,7 @@ export class TreeScene extends Phaser.Scene {
     }
 
     this.refresh();
+    fitScene(this);
   }
 
   /** Redraws from the game state. The debug hook calls this after it changes the state. */
@@ -242,7 +244,7 @@ export class TreeScene extends Phaser.Scene {
       .image(def.x, def.y, TEX.glow)
       .setTint(color)
       .setBlendMode(Phaser.BlendModes.ADD)
-      .setScale((radius * 4.2) / GLOW_TEXTURE_SIZE)
+      .setScale(((radius * 4.2) / GLOW_SIZE) * SPRITE_SCALE)
       .setDepth(DEPTH.glow)
       .setVisible(false);
     const circle = this.add
@@ -388,7 +390,7 @@ export class TreeScene extends Phaser.Scene {
   }
 
   private createGoAgain(): void {
-    const { width, height } = this.scale;
+    const { width, height } = balance.field;
     const x = width - 140;
     const y = height - 54;
     const button = this.add
@@ -478,8 +480,12 @@ export class TreeScene extends Phaser.Scene {
 
     // Beside the node, on the side with more room, and kept on screen.
     const gap = node.radius + 18;
-    const x = def.x < this.scale.width / 2 ? def.x + gap : def.x - gap - TOOLTIP_WIDTH;
-    const y = Phaser.Math.Clamp(def.y - height / 2, TOP_STRIP + 8, this.scale.height - height - 8);
+    const x = def.x < balance.field.width / 2 ? def.x + gap : def.x - gap - TOOLTIP_WIDTH;
+    const y = Phaser.Math.Clamp(
+      def.y - height / 2,
+      TOP_STRIP + 8,
+      balance.field.height - height - 8,
+    );
     this.tipBox.setPosition(x, y).setSize(TOOLTIP_WIDTH, height).setVisible(true);
     let lineY = y + TOOLTIP_PAD;
     for (const text of lines) {

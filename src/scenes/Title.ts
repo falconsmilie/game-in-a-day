@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
 import { unlockAudio } from '../audio/sfx';
+import { balance } from '../rules/balance';
 import { formatNumber } from '../rules/format';
 import { hasProgress } from '../rules/game';
 import { game, resetProgress } from '../store';
+import { fitScene } from '../view/display';
 import { css, fonts, palette } from '../view/palette';
 
 /** "Reset progress" asks again, and the second click has to come within this long. */
@@ -21,7 +23,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
-    const { width, height } = this.scale;
+    const { width, height } = balance.field;
     const saved = hasProgress(game);
     this.resetText = null;
     this.confirmLeft = 0;
@@ -72,6 +74,7 @@ export class TitleScene extends Phaser.Scene {
     const keyDown = Phaser.Input.Keyboard.Events.KEY_DOWN;
     this.input.keyboard?.on(`${keyDown}SPACE`, this.onPrimaryKey, this);
     this.input.keyboard?.on(`${keyDown}ENTER`, this.onPrimaryKey, this);
+    fitScene(this);
   }
 
   override update(_time: number, deltaMs: number): void {

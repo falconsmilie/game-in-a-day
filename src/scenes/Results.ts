@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
+import { balance } from '../rules/balance';
 import { formatNumber } from '../rules/format';
 import type { RunSummary } from '../rules/game';
+import { fitScene } from '../view/display';
 import { css, fonts, palette } from '../view/palette';
 
 /** Longest the shard count-up may take (SPEC section 2). */
@@ -25,7 +27,7 @@ export class ResultsScene extends Phaser.Scene {
   }
 
   create(data: RunSummary): void {
-    const { width, height } = this.scale;
+    const { width, height } = balance.field;
     const cx = width / 2;
     const cy = height / 2 + 20;
 
@@ -93,6 +95,7 @@ export class ResultsScene extends Phaser.Scene {
       keyboard.on(Phaser.Input.Keyboard.Events.ANY_KEY_DOWN, this.skipCountUp, this);
     }
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.skipCountUp, this);
+    fitScene(this);
   }
 
   override update(_time: number, deltaMs: number): void {

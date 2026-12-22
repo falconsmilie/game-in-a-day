@@ -3,7 +3,14 @@ import { balance } from '../rules/balance';
 import { CRYSTAL_KINDS } from '../rules/crystals';
 import { MAX_CRYSTALS, MAX_PIECES, type RunState } from '../rules/run';
 import { palette } from './palette';
-import { CORE_CRACKS, CRYSTAL_VARIANTS, crystalTexture, TEX } from './textures';
+import {
+  CORE_CRACKS,
+  CRYSTAL_VARIANTS,
+  crystalTexture,
+  GLOW_SIZE,
+  SPRITE_SCALE,
+  TEX,
+} from './textures';
 
 const RING_POOL = 16;
 /** Lines for Chain Lightning arcs and drone shots. */
@@ -18,7 +25,6 @@ const CORE_BREAK_PARTICLES = 200;
 const CORE_BREAK_TIME_SCALE = 0.35;
 /** Rings are drawn once at this radius and scaled, so no geometry is rebuilt per frame. */
 const RING_BASE_RADIUS = 100;
-const GLOW_TEXTURE_SIZE = 128;
 const GLOW_SPREAD = 3.4;
 const SWEEP_SECONDS = 0.45;
 /** A hit crystal dips to SQUASH_SCALE and back over this long. */
@@ -102,6 +108,7 @@ export class FieldView {
       this.pieces.push(
         scene.add
           .image(0, 0, TEX.shard)
+          .setScale(SPRITE_SCALE)
           .setRotation(i * 0.7)
           .setDepth(DEPTH.piece)
           .setVisible(false),
@@ -142,7 +149,7 @@ export class FieldView {
         emitting: false,
         speed: { min: 90, max: 300 },
         lifespan: { min: 260, max: 520 },
-        scale: { start: 1, end: 0 },
+        scale: { start: SPRITE_SCALE, end: 0 },
         rotate: { min: 0, max: 360 },
         blendMode: Phaser.BlendModes.ADD,
         maxAliveParticles: MAX_PARTICLES,
@@ -368,12 +375,12 @@ export class FieldView {
         // Down to SQUASH_SCALE at the midpoint, then back to full size.
         squash = 1 - (1 - SQUASH_SCALE) * Math.sin((Math.PI * this.squash[slot]) / SQUASH_SECONDS);
       }
-      body.setScale(grow * squash);
+      body.setScale(grow * squash * SPRITE_SCALE);
       // A crystal with a lifetime blinks through its last second.
       const lifetime = CRYSTAL_KINDS[c.kind].lifetime;
       const left = lifetime - c.age;
       body.setAlpha(lifetime > 0 && left < 1 && Math.floor(left * 8) % 2 === 0 ? 0.25 : 1);
-      this.glows[slot].setScale(((c.radius * GLOW_SPREAD) / GLOW_TEXTURE_SIZE) * grow);
+      this.glows[slot].setScale(((c.radius * GLOW_SPREAD) / GLOW_SIZE) * grow * SPRITE_SCALE);
     }
   }
 

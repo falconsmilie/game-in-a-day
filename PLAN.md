@@ -8,7 +8,7 @@ Four milestones, each on its own branch, each ending at a gate where Shane plays
 |---|---|---|---|
 | 1 | Scaffold and core toy | `m1-core-toy` | Accepted |
 | 2 | Meta loop and content | `m2-meta-content` | Accepted |
-| 3 | Feel and look | `m3-feel-look` | Not started |
+| 3 | Feel and look | `m3-feel-look` | In progress (first task only; waiting for kickoff) |
 | 4 | Balance, performance, ship | `m4-ship` | Not started |
 
 States: Not started, In progress, At gate, Changes requested, Accepted.
@@ -200,6 +200,7 @@ _Agent fills this in, then stops._
 
 ### Tasks
 
+- [x] Draw at the window's size on High quality, 1280x720 on Low (SPEC section 3): a render scale from the window and the Quality setting, cameras zoomed so positions stay 1280x720, textures and text made at the larger size, pointer positions converted. Added from the Gate B question; done ahead of the Milestone 3 kickoff.
 - [ ] Every row of the feel list in SPEC section 8, with the shared rules under it.
 - [ ] Final crystal textures, glow sprites and palette from SPEC section 7.
 - [ ] Camera bloom with the WebGL guard, tied to the Quality setting.
@@ -331,10 +332,21 @@ Never cut: the feel list for hit, shatter and collect; saving; the Core and the 
 | 2026-12-22 | M2: simulation targets are judged on the median of 5 playthroughs per bot. "Upgrades affordable after the first run" is counted as purchases the buyer makes; "late-game shatter rate" is the mean of the last three runs before the Core attempt; "nothing affordable" is counted before buying | SPEC 10 names the targets but not how to measure them |
 | 2026-12-22 | M2: `npm run sim` reports every SPEC 10 target as ok or MISS and exits 0; `--assert` exits 1 on a miss. `verify` runs it without `--assert` until Milestone 4 | PLAN: `--assert` joins `verify` in Milestone 4, after tuning |
 | 2026-12-22 | Gate B feedback: the Tree's text is larger and brighter, locked requirements take two lines, five nodes moved 10 px, and `roundPixels` is on for the whole game. The 1280x720 render size is unchanged | Shane's note: the tree is readable but fuzzy. The blur comes from the browser stretching a 1280x720 canvas; bigger text survives that better. Drawing at a higher resolution is a larger change and is a question for Shane |
+| 2026-12-22 | M3: `m3-feel-look` was branched from the tip of `m2-meta-content` (`c401c77`), not from `main` | `origin/main` held Milestone 2 up to the gate report but not the Gate B feedback commit. Same handling as at the start of Milestone 2; the agent does not merge to `main` |
+| 2026-12-22 | M3: only the render-size task is done. The rest of Milestone 3 has not been started | Shane answered the render-size question; the Milestone 3 kickoff has not been given |
+| 2026-12-22 | M3: High quality draws the game at the window's size. The canvas is 1280x720 times a render scale: window scale times device pixel ratio, rounded up to the next 0.25, at most 2, with a tolerance of 0.08 so a window just past a step does not pay for the next one. Low quality is always 1. Numbers are in `balance.render` (SPEC 3 and 13 updated) | Shane's answer: Option B, tied to Quality. Steps keep the canvas from being resized on every pixel of a window drag; rounding up means the browser shrinks the canvas, which stays sharp; the cap of 2 bounds the cost at four times the pixels |
+| 2026-12-22 | M3: how it is built. The Phaser game size is the canvas size; every camera zooms by the render scale from its top-left corner, so scenes still lay out on 1280x720 from `balance.field`. Each scene calls `fitScene(this)` at the end of `create`, which also re-renders its text at the render scale. A window resize or a Quality change resizes the canvas and refits every live scene. The Run scene divides the pointer position by the render scale before it reaches the rules | Phaser 4 has no resolution setting; a larger game size is the documented way. The rules, the tests and the simulation are untouched: they never saw canvas pixels |
+| 2026-12-22 | M3: generated textures are drawn at twice their game size (`TEXTURE_SCALE`) and shown at half scale, at every render scale | Drawn once at boot, they stay sharp up to the cap without being redrawn when the window changes. The largest, the Core, is 510x510 pixels |
+| 2026-12-22 | M3: the `AGENTS.md` rule "Set `width: 1280` and `height: 720` explicitly, and position from `this.scale.width`" is replaced by a rule to lay out from `balance.field`, convert pointer positions, call `fitScene`, and draw textures at `TEXTURE_SCALE` | The old rule cannot hold once the canvas is larger than the layout. Shane chose the option knowing it touched this rule |
+| 2026-12-22 | M3: frame time by canvas size, late-game upgrades, pointer sweeping for 10 s, in headless Chromium on software WebGL (SwiftShader): 17.1 ms mean at 1280x720, 30.6 ms at 1920x1080, 51.4 ms at 2560x1440 | Software rendering pays for every pixel on the CPU, so this shows the cost grows with the canvas, not what a real GPU does. Until the automatic switch to Low exists (a Milestone 4 task), a slow machine in a large window has to be set to Low by hand in the pause overlay |
 
 ## Questions for Shane
 
-1. **Should the game be drawn at more than 1280x720, so it stays sharp in a large window?** (Raised at Gate B, 2026-12-22. Best answered before Milestone 3 lays out and styles every screen.)
+_None open._
+
+Answered:
+
+1. **Should the game be drawn at more than 1280x720, so it stays sharp in a large window?** (Raised at Gate B, 2026-12-22.) **Answer, 2026-12-22: Option B, tied to Quality.** Built as the first task of Milestone 3; see the Decision log.
    - Today the game is drawn at 1280x720 and the browser stretches it. Phaser 4 has no resolution setting; its guide says the way to look sharp is to make the game size itself larger than the size it is shown at.
    - Option A, leave it. Nothing to build. Everything is soft in a window larger than 1280x720, text most of all.
    - Option B, draw at the window's size (for example 1920x1080) with the cameras zoomed so game positions stay 1280x720. It touches: the `AGENTS.md` rule "Set `width: 1280` and `height: 720` explicitly, and position from `this.scale.width`"; every scene's layout; the generated textures and all text, which would be made at the larger size; and the pointer position handed to the rules. A 1920x1080 canvas has 2.25 times the pixels to fill, against the SPEC 13 budget of 60 fps at 1280x720 on integrated graphics. Low quality could keep 1280x720.

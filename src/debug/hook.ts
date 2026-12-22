@@ -6,6 +6,7 @@ import type { RunScene } from '../scenes/Run';
 import type { TreeScene } from '../scenes/Tree';
 import { session } from '../session';
 import { game, saveGame } from '../store';
+import { renderScale } from '../view/display';
 
 export interface DebugCrystal {
   x: number;
@@ -30,6 +31,8 @@ export interface DebugState {
   shattered: number;
   ended: boolean;
   renderer: 'webgl' | 'canvas' | 'other';
+  /** Canvas pixels per game pixel. */
+  renderScale: number;
   /** Where each crystal is, so a test can aim the pointer. */
   field: DebugCrystal[];
 }
@@ -104,6 +107,7 @@ export function installDebugHook(phaser: Phaser.Game): void {
         shattered: state?.shattered ?? 0,
         ended: state?.ended ?? false,
         renderer: renderer(),
+        renderScale: renderScale(),
         field,
       };
     },

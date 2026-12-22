@@ -3,10 +3,12 @@ import { balance } from '../rules/balance';
 import { formatNumber } from '../rules/format';
 import { comboMultiplier, coreProgress, type RunState } from '../rules/run';
 import { css, fonts, palette } from './palette';
-import { TEX } from './textures';
+import { SPRITE_SCALE, TEX } from './textures';
 
 const BAR_HEIGHT = 6;
 const COMBO_WINDOW_WIDTH = 120;
+/** The shard icon by the counter is the shard texture at 1.7 times its game size. */
+const ICON_SCALE = 1.7 * SPRITE_SCALE;
 const CORE_BAR_WIDTH = 600;
 const CORE_BAR_HEIGHT = 10;
 
@@ -44,7 +46,7 @@ export class Hud {
     this.counterY = midY;
 
     const strip = scene.add.rectangle(0, 0, width, hudHeight, palette.hudStrip, 1).setOrigin(0);
-    this.shardIcon = scene.add.image(this.counterX, midY, TEX.shard).setScale(1.7);
+    this.shardIcon = scene.add.image(this.counterX, midY, TEX.shard).setScale(ICON_SCALE);
     this.shardText = scene.add
       .text(this.counterX + 26, midY, '0', {
         fontFamily: fonts.numbers,
@@ -170,7 +172,7 @@ export class Hud {
     }
     this.pop = Math.max(0, this.pop - dt * 8);
     this.shardText.setScale(1 + 0.18 * this.pop);
-    this.shardIcon.setScale(1.7 * (1 + 0.25 * this.pop));
+    this.shardIcon.setScale(ICON_SCALE * (1 + 0.25 * this.pop));
 
     if (state.combo !== this.shownCombo) {
       this.shownCombo = state.combo;

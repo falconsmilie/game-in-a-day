@@ -1,13 +1,153 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
+import type { DebugState } from '../src/debug/hook';
 
-test('the build boots without errors', async ({ page }) => {
+/** Collects console errors and page errors; every test asserts this stays empty. */
+function watchErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
   page.on('pageerror', (error) => errors.push(String(error)));
+  return errors;
+}
 
+async function getState(page: Page): Promise<DebugState> {
+  const state = await page.evaluate(() => window.__plinkplinkboom?.getState() ?? null);
+  if (!state) throw new Error('the debug hook is not installed');
+  return state;
+}
+
+async function waitForScene(page: Page, scene: string): Promise<void> {
+  await page.waitForFunction((key) => window.__plinkplinkboom?.getState().scene === key, scene, {
+    timeout: 20_000,
+  });
+}
+
+/** Loads the build with the debug hook, fixes the seed and clicks through to a run. */
+async function startRun(page: Page, seed: number): Promise<void> {
+  await page.goto('/?debug=1');
+  await waitForScene(page, 'Boot');
+  await page.evaluate((s) => window.__plinkplinkboom?.setSeed(s), seed);
+  await page.mouse.click(640, 360);
+  await waitForScene(page, 'Run');
+}
+
+/** Converts a position in the 1280x720 game to a position on the page. */
+async function toPage(page: Page, x: number, y: number): Promise<{ x: number; y: number }> {
+  const box = await page.locator('canvas').boundingBox();
+  if (!box) throw new Error('the canvas has no size');
+  return { x: box.x + (x / 1280) * box.width, y: box.y + (y / 720) * box.height };
+}
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+function isOnCrystal(state: DebugState, point: Point): boolean {
+  return state.field.some((c) => Math.hypot(c.x - point.x, c.y - point.y) < 1);
+}
+
+/** The closest crystal to `from` that is not a Dense one, or null on an empty field. */
+function nearestLightCrystal(state: DebugState, from: Point): Point | null {
+  let best: Point | null = null;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const c of state.field) {
+    if (c.kind === 'dense') continue;
+    const distance = Math.hypot(c.x - from.x, c.y - from.y);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = { x: c.x, y: c.y };
+    }
+  }
+  return best;
+}
+
+test('boots, plays 10 seconds with a scripted pointer and earns shards', async ({ page }) => {
+  const errors = watchErrors(page);
+  await startRun(page, 1);
+
+  const start = await getState(page);
+  expect(start.crystals).toBe(14);
+  expect(start.timeLeft).toBeGreaterThan(44);
+
+  // The pointer script: sit on the nearest crystal until it shatters, then move on.
+  // Dense crystals take 14 pulses, so the script leaves them alone.
+  let target: Point = { x: 640, y: 400 };
+  const end = Date.now() + 10_000;
+  while (Date.now() < end) {
+    const state = await getState(page);
+    if (!isOnCrystal(state, target)) {
+      const next = nearestLightCrystal(state, target);
+      if (next) {
+        target = next;
+        const point = await toPage(page, next.x, next.y);
+        await page.mouse.move(point.x, point.y, { steps: 8 });
+      }
+    }
+    await page.waitForTimeout(80);
+  }
+
+  const state = await getState(page);
+  expect(state.scene).toBe('Run');
+  expect(state.shattered).toBeGreaterThan(0);
+  expect(state.runShards).toBeGreaterThan(0);
+  expect(state.timeLeft).toBeLessThan(40);
+  await page.screenshot({ path: 'artifacts/m1-run.png' });
+  expect(errors).toEqual([]);
+});
+
+test('time-up opens Results and Space starts a new run in under 2 seconds', async ({ page }) => {
+  const errors = watchErrors(page);
+  await startRun(page, 2);
+
+  await page.evaluate(() => window.__plinkplinkboom?.setTimeScale(30));
+  await waitForScene(page, 'Results');
+  await page.evaluate(() => window.__plinkplinkboom?.setTimeScale(1));
+
+  const ended = await getState(page);
+  expect(ended.ended).toBe(true);
+  expect(ended.timeLeft).toBe(0);
+  await page.waitForTimeout(1300);
+  await page.screenshot({ path: 'artifacts/m1-results.png' });
+
+  const pressed = Date.now();
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => {
+    const s = window.__plinkplinkboom?.getState();
+    return s !== undefined && s.scene === 'Run' && !s.ended && s.timeLeft > 44 && s.crystals > 0;
+  });
+  expect(Date.now() - pressed).toBeLessThan(2000);
+
+  const fresh = await getState(page);
+  expect(fresh.runShards).toBe(0);
+  expect(fresh.shattered).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('endRun ends the run early and Enter also restarts', async ({ page }) => {
+  const errors = watchErrors(page);
+  await startRun(page, 3);
+
+  await page.evaluate(() => window.__plinkplinkboom?.endRun());
+  await waitForScene(page, 'Results');
+  await page.keyboard.press('Enter');
+  await waitForScene(page, 'Run');
+  expect((await getState(page)).ended).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('the debug hook is absent from a production page without ?debug=1', async ({ page }) => {
+  const errors = watchErrors(page);
   await page.goto('/');
   await expect(page.locator('canvas')).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => typeof window.__plinkplinkboom)).toBe('undefined');
+  await page.screenshot({ path: 'artifacts/m1-boot.png' });
+
+  // The game still starts and runs without the hook.
+  await page.mouse.click(640, 360);
+  await page.mouse.move(400, 400, { steps: 5 });
+  await page.waitForTimeout(1000);
   expect(errors).toEqual([]);
 });

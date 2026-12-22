@@ -30,5 +30,10 @@ export class BootScene extends Phaser.Scene {
         color: css(palette.uiText),
       })
       .setOrigin(0.5);
+
+    const start = () => this.scene.start('Run');
+    this.input.once(Phaser.Input.Events.POINTER_UP, start);
+    this.input.keyboard?.once(`${Phaser.Input.Keyboard.Events.KEY_DOWN}SPACE`, start);
+    this.input.keyboard?.once(`${Phaser.Input.Keyboard.Events.KEY_DOWN}ENTER`, start);
   }
 }

@@ -1,0 +1,131 @@
+import type Phaser from 'phaser';
+import { balance } from '../rules/balance';
+import { formatNumber } from '../rules/format';
+import { comboMultiplier, type RunState } from '../rules/run';
+import { css, fonts, palette } from './palette';
+import { TEX } from './textures';
+
+const BAR_HEIGHT = 6;
+const COMBO_WINDOW_WIDTH = 120;
+
+/** The HUD strip: shards on the left, combo in the centre, the timer bar along the bottom. */
+export class Hud {
+  /** Where swept-up pieces fly to. */
+  readonly counterX = 40;
+  readonly counterY: number;
+
+  private readonly shardIcon: Phaser.GameObjects.Image;
+  private readonly shardText: Phaser.GameObjects.Text;
+  private readonly comboText: Phaser.GameObjects.Text;
+  private readonly comboLabel: Phaser.GameObjects.Text;
+  private readonly comboWindow: Phaser.GameObjects.Rectangle;
+  private readonly timerBar: Phaser.GameObjects.Rectangle;
+
+  // Text is redrawn only when the shown value changes; a redraw uploads a texture.
+  private shownShards = -1;
+  private shownCombo = -1;
+  private shownWarning = false;
+  private pop = 0;
+  private clock = 0;
+
+  constructor(scene: Phaser.Scene, layer: Phaser.GameObjects.Layer) {
+    const { width, hudHeight } = balance.field;
+    const midY = (hudHeight - BAR_HEIGHT) / 2;
+    this.counterY = midY;
+
+    const strip = scene.add.rectangle(0, 0, width, hudHeight, palette.hudStrip, 1).setOrigin(0);
+    this.shardIcon = scene.add.image(this.counterX, midY, TEX.shard).setScale(1.7);
+    this.shardText = scene.add
+      .text(this.counterX + 26, midY, '0', {
+        fontFamily: fonts.numbers,
+        fontSize: 40,
+        fontStyle: 'bold',
+        color: css(palette.shards),
+      })
+      .setOrigin(0, 0.5);
+
+    this.comboText = scene.add
+      .text(width / 2, midY - 8, 'x1.00', {
+        fontFamily: fonts.numbers,
+        fontSize: 30,
+        fontStyle: 'bold',
+        color: css(palette.uiText),
+      })
+      .setOrigin(0.5);
+    this.comboLabel = scene.add
+      .text(width / 2, hudHeight - BAR_HEIGHT - 22, 'COMBO 0', {
+        fontFamily: fonts.heading,
+        fontSize: 14,
+        color: css(palette.uiText),
+      })
+      .setOrigin(0.5);
+    this.comboWindow = scene.add
+      .rectangle(
+        width / 2 - COMBO_WINDOW_WIDTH / 2,
+        hudHeight - BAR_HEIGHT - 10,
+        COMBO_WINDOW_WIDTH,
+        3,
+        palette.accent,
+        1,
+      )
+      .setOrigin(0, 0.5);
+
+    const track = scene.add
+      .rectangle(0, hudHeight - BAR_HEIGHT, width, BAR_HEIGHT, 0x000000, 0.5)
+      .setOrigin(0);
+    this.timerBar = scene.add
+      .rectangle(0, hudHeight - BAR_HEIGHT, width, BAR_HEIGHT, palette.accent, 1)
+      .setOrigin(0);
+
+    layer.add([
+      strip,
+      this.shardIcon,
+      this.shardText,
+      this.comboText,
+      this.comboLabel,
+      this.comboWindow,
+      track,
+      this.timerBar,
+    ]);
+  }
+
+  /** The counter jumps a little when a piece is collected. */
+  popShards(): void {
+    this.pop = 1;
+  }
+
+  update(state: RunState, shownShards: number, dt: number): void {
+    this.clock += dt;
+
+    const whole = Math.floor(shownShards);
+    if (whole !== this.shownShards) {
+      this.shownShards = whole;
+      this.shardText.setText(formatNumber(whole));
+    }
+    this.pop = Math.max(0, this.pop - dt * 8);
+    this.shardText.setScale(1 + 0.18 * this.pop);
+    this.shardIcon.setScale(1.7 * (1 + 0.25 * this.pop));
+
+    if (state.combo !== this.shownCombo) {
+      this.shownCombo = state.combo;
+      this.comboText.setText(`x${comboMultiplier(state).toFixed(2)}`);
+      this.comboLabel.setText(`COMBO ${state.combo}`);
+    }
+    const active = state.combo > 0;
+    // Grows with the combo until the multiplier cap, then holds.
+    const growth = Math.min(state.combo * balance.combo.step, state.stats.comboMaxMult - 1);
+    this.comboText.setScale(1 + 0.45 * growth).setAlpha(active ? 1 : 0.35);
+    this.comboLabel.setAlpha(active ? 0.8 : 0.35);
+    this.comboWindow
+      .setVisible(active)
+      .setScale(Math.max(0, 1 - state.comboTimer / state.stats.comboWindow), 1);
+
+    this.timerBar.setScale(Math.max(0, state.timeLeft / state.stats.runSeconds), 1);
+    const warning = state.timeLeft <= balance.run.warningSeconds;
+    if (warning !== this.shownWarning) {
+      this.shownWarning = warning;
+      this.timerBar.setFillStyle(warning ? palette.warning : palette.accent, 1);
+    }
+    this.timerBar.setAlpha(warning ? 0.65 + 0.35 * Math.sin(this.clock * 14) : 1);
+  }
+}

@@ -25,7 +25,7 @@ States: Not started, In progress, At gate, Changes requested, Accepted.
 - [x] `src/rules`: `rng.ts`, `balance.ts`, `crystals.ts` (Common, Dense, Volatile), `format.ts`, and `run.ts` with the full step from SPEC section 4: spawning, pulse, damage, Volatile blasts through the cascade queue, shard pieces and magnet, combo, timer, time-up sweep.
 - [x] Unit tests for the rules: pulse timing, overlap hit test, shatter drops and piece counts, blast cascade, combo growth and reset, magnet collection, 50% sweep at time-up, run length, and identical results for the same seed and inputs.
 - [x] Boot scene that draws every texture in code. Game config at 1280x720, scaled to fit.
-- [ ] Run scene: field, cursor ring, pulse ring, crystals, shard pieces, all pooled. HUD strip with shards, combo and the timer bar.
+- [x] Run scene: field, cursor ring, pulse ring, crystals, shard pieces, all pooled. HUD strip with shards, combo and the timer bar.
 - [ ] Results overlay with shards, crystals shattered and best combo. Space or Enter starts a new run in under 2 seconds.
 - [ ] First-pass feedback, enough to judge the toy: hit flash, shatter particles, light screen shake, and three sounds (hit, shatter, collect).
 - [ ] Debug hook (`getState`, `setSeed`, `setTimeScale`, `startRun`, `endRun`) and a tuning panel for pulse interval, damage and radius, spawn rate, field cap, magnet radius, combo window and shake.

@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
+import { installDebugHook } from './debug/hook';
 import { BootScene } from './scenes/Boot';
+import { RunScene } from './scenes/Run';
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -12,8 +14,13 @@ const game = new Phaser.Game({
     width: 1280,
     height: 720,
   },
-  scene: [BootScene],
+  scene: [BootScene, RunScene],
 });
+
+// The debug hook is always on in dev, and in a production build only with ?debug=1.
+if (import.meta.env.DEV || new URLSearchParams(window.location.search).get('debug') === '1') {
+  installDebugHook(game);
+}
 
 if (import.meta.hot) {
   import.meta.hot.dispose(() => game.destroy(true));

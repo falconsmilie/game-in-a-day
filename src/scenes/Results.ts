@@ -1,12 +1,7 @@
 import Phaser from 'phaser';
 import { formatNumber } from '../rules/format';
+import type { RunSummary } from '../rules/game';
 import { css, fonts, palette } from '../view/palette';
-
-export interface ResultsData {
-  shards: number;
-  shattered: number;
-  bestCombo: number;
-}
 
 /** Longest the shard count-up may take (SPEC section 2). */
 const COUNT_UP_MAX_SECONDS = 1.2;
@@ -14,8 +9,8 @@ const PANEL_WIDTH = 520;
 const PANEL_HEIGHT = 360;
 
 /**
- * Overlay on the frozen field after a run. Space or Enter starts the next run at once;
- * any other input only skips the count-up.
+ * Overlay on the frozen field after a run. Space or Enter goes on to the Tree screen at
+ * once; any other input only skips the count-up.
  */
 export class ResultsScene extends Phaser.Scene {
   // Assigned in create(), which Phaser always runs before update().
@@ -29,7 +24,7 @@ export class ResultsScene extends Phaser.Scene {
     super('Results');
   }
 
-  create(data: ResultsData): void {
+  create(data: RunSummary): void {
     const { width, height } = this.scale;
     const cx = width / 2;
     const cy = height / 2 + 20;
@@ -55,6 +50,17 @@ export class ResultsScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.label(cx, cy - 78, 'SHARDS');
+    if (data.newBest) {
+      this.add
+        .text(cx + 170, cy - 38, 'NEW BEST', {
+          fontFamily: fonts.heading,
+          fontSize: 20,
+          fontStyle: 'bold',
+          color: css(palette.gold),
+        })
+        .setOrigin(0.5)
+        .setAngle(-8);
+    }
     this.shardText = this.add
       .text(cx, cy - 38, '0', {
         fontFamily: fonts.numbers,
@@ -70,14 +76,14 @@ export class ResultsScene extends Phaser.Scene {
     this.value(cx + 120, cy + 60, formatNumber(data.bestCombo));
 
     const again = this.add
-      .text(cx, cy + 130, 'SPACE or ENTER to go again', {
+      .text(cx, cy + 130, 'SPACE or ENTER for upgrades', {
         fontFamily: fonts.heading,
         fontSize: 24,
         color: css(palette.uiText),
       })
       .setOrigin(0.5)
       .setInteractive({ useHandCursor: true });
-    again.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, this.goAgain, this);
+    again.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, this.toTree, this);
 
     const keyboard = this.input.keyboard;
     if (keyboard) {
@@ -123,12 +129,13 @@ export class ResultsScene extends Phaser.Scene {
   }
 
   private onPrimaryKey(event: KeyboardEvent): void {
-    // A key still held from the run must not restart by auto-repeat.
-    if (!event.repeat) this.goAgain();
+    // A key still held from the run must not move on by auto-repeat.
+    if (!event.repeat) this.toTree();
   }
 
-  private goAgain(): void {
-    // Starting Run stops this overlay and restarts the Run scene with a fresh state.
-    this.scene.start('Run');
+  private toTree(): void {
+    // The run under this overlay is over and already banked.
+    this.scene.stop('Run');
+    this.scene.start('Tree');
   }
 }

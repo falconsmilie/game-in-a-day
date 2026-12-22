@@ -107,7 +107,7 @@ _Agent fills this in, then stops._
 - [x] `upgrades.ts` with all 20 upgrades and Core Breaker, `cost()`, requirements and tree positions. `stats.ts` deriving player stats from levels. Unit tests for costs and for every derived stat.
 - [x] Every upgrade effect in `run.ts`: crit, Chain Lightning, Shockwave, Volatile Seeds, Giant Pulse, Gilded crystals and Overtime, Drones, Deep Veins kinds, Shard Value and Rich Veins, Momentum, Extra Time, Dense Field, Magnet. One unit test per effect.
 - [x] Tree scene per SPEC section 5: layout from data, four node states, tooltips, buy, hold to repeat, "Go again".
-- [ ] Title scene, the Results to Tree to Run flow, and the pause overlay with settings.
+- [x] Title scene, the Results to Tree to Run flow, and the pause overlay with settings.
 - [ ] The Core per SPEC section 6, and the Win scene with "New game" and "Keep playing".
 - [ ] `tools/sim.ts`: a bot that steers toward the densest cluster, a greedy buyer, a table of shards and purchases per run, runs to win, and `--assert` for the targets in SPEC section 10. Include weak and strong bot settings.
 - [ ] Remaining debug hook calls (`grant`, `setLevel`).
@@ -260,6 +260,12 @@ Never cut: the feel list for hit, shatter and collect; saving; the Core and the 
 | 2026-12-22 | M2: drones take turns: with N drones one of them fires every 0.8 / N seconds, so each still fires every 0.8 s. A drone with nothing in range skips its shot (SPEC 5 updated) | Spreads the hits out instead of landing N at once on the same crystal; the damage per second is the same |
 | 2026-12-22 | M2: a Gilded crystal that times out is removed with an `Expire` event: no drop, no shatter count, no combo. Overtime time is added at the shatter, so a Gilded shatter on the last step keeps the run going (SPEC 4.2 and 5 unchanged) | "Vanishes with no drop"; the timer rule follows from adding time inside `step` |
 | 2026-12-22 | M2: Shockwave uses the pulse's overlap test at 110 px and sends a `Shock` event per shatter | One hit test for everything; the view needs the event to show the upgrade working |
+| 2026-12-22 | M2: on Results, Space or Enter now goes to the Tree screen (SPEC 2); on the Tree, Space or Enter is "Go again". This replaces the Milestone 1 rule that Space restarted the run from Results | A restart is two key presses and still well under 2 seconds (measured by the smoke test) |
+| 2026-12-22 | M2: a finished run is banked and saved the moment it ends, before the sweep animation and the Results overlay | Closing the tab on the Results screen loses nothing |
+| 2026-12-22 | M2: Esc opens the pause overlay from the Tree screen too, and Space or Enter in the overlay resumes. "Reset progress" (Title and overlay) asks for a second click within 4 seconds instead of opening a dialog | The settings should be reachable between runs; a second click is a confirmation with no extra screen |
+| 2026-12-22 | M2: the tooltip sits beside the hovered node on the side with more room, so it can cover neighbouring nodes while it shows | There is no free area on the Tree screen large enough for a fixed panel. Milestone 3 lays the screen out |
+| 2026-12-22 | M2: Low quality already halves shatter particles and skips the Shockwave ring; bloom does not exist yet. Screen shake Off stops both shakes | The settings are on the pause overlay now, so they should do something. The rest of Quality is Milestone 3 and 4 |
+| 2026-12-22 | M2: play seconds count real time in the Run scene (including its Results overlay) and on the Tree screen, not while paused or on the Title screen | This is the "time to win" shown on the Win screen |
 
 ## Questions for Shane
 

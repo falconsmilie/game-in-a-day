@@ -5,7 +5,12 @@ import { MAX_CRYSTALS, MAX_PIECES, type RunState } from '../rules/run';
 import { palette } from './palette';
 import { CRYSTAL_VARIANTS, crystalTexture, TEX } from './textures';
 
-const RING_POOL = 8;
+const RING_POOL = 16;
+/** Lines for Chain Lightning arcs and drone shots. */
+const BOLT_POOL = 12;
+const MAX_DRONES = 8;
+/** Radians per second the drones circle the cursor at. */
+const DRONE_SPIN = 2.4;
 /** Rings are drawn once at this radius and scaled, so no geometry is rebuilt per frame. */
 const RING_BASE_RADIUS = 100;
 const GLOW_TEXTURE_SIZE = 128;
@@ -17,7 +22,17 @@ const SQUASH_SCALE = 0.9;
 /** Hard cap on live particles (SPEC section 13). */
 const MAX_PARTICLES = 600;
 
-const DEPTH = { glow: 0, crystal: 1, piece: 2, spark: 3, ring: 4, cursor: 5, dim: 6, sweep: 7 };
+const DEPTH = {
+  glow: 0,
+  crystal: 1,
+  piece: 2,
+  spark: 3,
+  ring: 4,
+  bolt: 4,
+  cursor: 5,
+  dim: 6,
+  sweep: 7,
+};
 
 /**
  * Draws the playfield from the run state. Every object is created once here and reused:
@@ -36,6 +51,16 @@ export class FieldView {
   private readonly ringAge = new Float32Array(RING_POOL);
   private readonly ringLife = new Float32Array(RING_POOL);
   private readonly ringRadius = new Float32Array(RING_POOL);
+
+  private readonly bolts: Phaser.GameObjects.Line[] = [];
+  /** Seconds each bolt stays visible. */
+  private readonly boltLeft = new Float32Array(BOLT_POOL);
+  private nextBolt = 0;
+
+  private readonly drones: Phaser.GameObjects.Arc[] = [];
+
+  /** Low quality halves particle counts (SPEC section 13). The Run scene sets this. */
+  lowQuality = false;
 
   private readonly cursorRing: Phaser.GameObjects.Arc;
   private readonly cursorDot: Phaser.GameObjects.Arc;
@@ -81,6 +106,26 @@ export class FieldView {
       );
     }
 
+    for (let i = 0; i < BOLT_POOL; i++) {
+      this.bolts.push(
+        scene.add
+          .line(0, 0, 0, 0, 0, 0, palette.accent, 1)
+          .setOrigin(0)
+          .setLineWidth(2)
+          .setDepth(DEPTH.bolt)
+          .setVisible(false),
+      );
+    }
+    for (let i = 0; i < MAX_DRONES; i++) {
+      this.drones.push(
+        scene.add
+          .circle(0, 0, 6, palette.accent, 1)
+          .setStrokeStyle(2, 0xffffff, 0.9)
+          .setDepth(DEPTH.cursor)
+          .setVisible(false),
+      );
+    }
+
     // One emitter for every shatter: it is re-tinted and fired as a burst each time.
     this.sparks = scene.add
       .particles(0, 0, TEX.spark, {
@@ -112,6 +157,8 @@ export class FieldView {
     layer.add(this.bodies);
     layer.add(this.pieces);
     layer.add(this.rings);
+    layer.add(this.bolts);
+    layer.add(this.drones);
     layer.add([this.sparks, this.cursorRing, this.cursorDot, this.dim]);
   }
 
@@ -147,11 +194,8 @@ export class FieldView {
   burst(x: number, y: number, color: number): void {
     const feel = balance.feel;
     this.sparks.setParticleTint(color);
-    this.sparks.explode(
-      Phaser.Math.Between(feel.shatterParticlesMin, feel.shatterParticlesMax),
-      x,
-      y,
-    );
+    const count = Phaser.Math.Between(feel.shatterParticlesMin, feel.shatterParticlesMax);
+    this.sparks.explode(this.lowQuality ? Math.ceil(count / 2) : count, x, y);
   }
 
   /** Shows every crystal already on the field, for the start of a run. */
@@ -185,6 +229,20 @@ export class FieldView {
       .setVisible(true);
   }
 
+  /** A straight line that shows for `seconds`: a Chain Lightning arc or a drone shot. */
+  bolt(x1: number, y1: number, x2: number, y2: number, color: number, seconds: number): void {
+    const i = this.nextBolt;
+    this.nextBolt = (i + 1) % BOLT_POOL;
+    this.boltLeft[i] = seconds;
+    this.bolts[i].setTo(x1, y1, x2, y2).setStrokeStyle(2, color, 1).setVisible(true);
+  }
+
+  /** A shot from drone `index`, wherever it is on its circle right now, to a crystal. */
+  droneShot(index: number, x: number, y: number, seconds: number): void {
+    const drone = this.drones[index % MAX_DRONES];
+    this.bolt(drone.x, drone.y, x, y, 0xffffff, seconds);
+  }
+
   /** Time-up: loose pieces fly to the shard counter and the field dims. */
   beginSweep(targetX: number, targetY: number): void {
     this.sweeping = true;
@@ -199,6 +257,7 @@ export class FieldView {
     }
     this.cursorRing.setVisible(false);
     this.cursorDot.setVisible(false);
+    for (let i = 0; i < MAX_DRONES; i++) this.drones[i].setVisible(false);
     this.dim.setVisible(true);
   }
 
@@ -209,6 +268,7 @@ export class FieldView {
 
   update(state: RunState, dt: number, cursorX: number, cursorY: number): void {
     this.updateRings(dt);
+    this.updateBolts(dt);
     if (this.sweeping) {
       this.updateSweep(dt);
       return;
@@ -225,6 +285,30 @@ export class FieldView {
     }
     this.cursorRing.setPosition(cursorX, cursorY);
     this.cursorDot.setPosition(cursorX, cursorY);
+
+    // Drones circle the cursor, evenly spaced. Game time drives the spin, so they stop
+    // with the game.
+    const drones = Math.min(Math.floor(state.stats.drones), MAX_DRONES);
+    const orbit = balance.drones.orbitRadius;
+    for (let i = 0; i < MAX_DRONES; i++) {
+      const drone = this.drones[i];
+      if (i >= drones) {
+        if (drone.visible) drone.setVisible(false);
+        continue;
+      }
+      const angle = state.elapsed * DRONE_SPIN + (i * Phaser.Math.TAU) / drones;
+      drone
+        .setPosition(cursorX + Math.cos(angle) * orbit, cursorY + Math.sin(angle) * orbit)
+        .setVisible(true);
+    }
+  }
+
+  private updateBolts(dt: number): void {
+    for (let i = 0; i < BOLT_POOL; i++) {
+      if (this.boltLeft[i] <= 0) continue;
+      this.boltLeft[i] -= dt;
+      if (this.boltLeft[i] <= 0) this.bolts[i].setVisible(false);
+    }
   }
 
   private updateCrystals(state: RunState, dt: number): void {
@@ -251,6 +335,10 @@ export class FieldView {
         squash = 1 - (1 - SQUASH_SCALE) * Math.sin((Math.PI * this.squash[slot]) / SQUASH_SECONDS);
       }
       body.setScale(grow * squash);
+      // A crystal with a lifetime blinks through its last second.
+      const lifetime = CRYSTAL_KINDS[c.kind].lifetime;
+      const left = lifetime - c.age;
+      body.setAlpha(lifetime > 0 && left < 1 && Math.floor(left * 8) % 2 === 0 ? 0.25 : 1);
       this.glows[slot].setScale(((c.radius * GLOW_SPREAD) / GLOW_TEXTURE_SIZE) * grow);
     }
   }

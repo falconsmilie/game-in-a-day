@@ -100,8 +100,7 @@ export function installDebugHook(game: Phaser.Game): void {
 
     startRun() {
       // Starting Run from any scene restarts it; the overlay must not outlive the old run.
-      game.scene.stop('Results');
-      game.scene.stop('Boot');
+      for (const key of ['Title', 'Results', 'Tree', 'Pause']) game.scene.stop(key);
       game.scene.start('Run');
     },
 

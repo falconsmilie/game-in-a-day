@@ -1,4 +1,4 @@
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import { balance } from '../rules/balance';
 import { formatNumber } from '../rules/format';
 import { comboMultiplier, type RunState } from '../rules/run';
@@ -21,12 +21,15 @@ export class Hud {
   private readonly comboWindow: Phaser.GameObjects.Rectangle;
   private readonly timerBar: Phaser.GameObjects.Rectangle;
   private readonly mutedLabel: Phaser.GameObjects.Text;
+  private readonly overtimeLabel: Phaser.GameObjects.Text;
 
   // Text is redrawn only when the shown value changes; a redraw uploads a texture.
   private shownShards = -1;
   private shownCombo = -1;
   private shownWarning = false;
   private pop = 0;
+  /** 1 right after Overtime adds time, falling to 0. */
+  private overtime = 0;
   private clock = 0;
 
   constructor(scene: Phaser.Scene, layer: Phaser.GameObjects.Layer) {
@@ -88,9 +91,20 @@ export class Hud {
       .setAlpha(0.6)
       .setVisible(false);
 
+    this.overtimeLabel = scene.add
+      .text(width - 24, hudHeight - BAR_HEIGHT - 14, '+1 s', {
+        fontFamily: fonts.numbers,
+        fontSize: 18,
+        fontStyle: 'bold',
+        color: css(palette.gold),
+      })
+      .setOrigin(1, 0.5)
+      .setAlpha(0);
+
     layer.add([
       strip,
       this.mutedLabel,
+      this.overtimeLabel,
       this.shardIcon,
       this.shardText,
       this.comboText,
@@ -103,6 +117,11 @@ export class Hud {
 
   setMuted(muted: boolean): void {
     this.mutedLabel.setVisible(muted);
+  }
+
+  /** Overtime added a second: a short note by the timer bar. */
+  showOvertime(): void {
+    this.overtime = 1;
   }
 
   /** The counter jumps a little when a piece is collected. */
@@ -136,7 +155,12 @@ export class Hud {
       .setVisible(active)
       .setScale(Math.max(0, 1 - state.comboTimer / state.stats.comboWindow), 1);
 
-    this.timerBar.setScale(Math.max(0, state.timeLeft / state.stats.runSeconds), 1);
+    // Overtime can push the time left past the run length; the bar just stays full.
+    this.timerBar.setScale(Phaser.Math.Clamp(state.timeLeft / state.stats.runSeconds, 0, 1), 1);
+    if (this.overtime > 0) {
+      this.overtime = Math.max(0, this.overtime - dt);
+      this.overtimeLabel.setAlpha(this.overtime);
+    }
     const warning = state.timeLeft <= balance.run.warningSeconds;
     if (warning !== this.shownWarning) {
       this.shownWarning = warning;

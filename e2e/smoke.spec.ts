@@ -23,10 +23,10 @@ async function waitForScene(page: Page, scene: string): Promise<void> {
   });
 }
 
-/** Loads the build with the debug hook, fixes the seed and clicks through to a run. */
+/** Loads the build with the debug hook, fixes the seed and clicks through to a first run. */
 async function startRun(page: Page, seed: number): Promise<void> {
   await page.goto('/?debug=1');
-  await waitForScene(page, 'Boot');
+  await waitForScene(page, 'Title');
   await page.evaluate((s) => window.__plinkplinkboom?.setSeed(s), seed);
   await page.mouse.click(640, 360);
   await waitForScene(page, 'Run');
@@ -93,11 +93,13 @@ test('boots, plays 10 seconds with a scripted pointer and earns shards', async (
   expect(state.shattered).toBeGreaterThan(0);
   expect(state.runShards).toBeGreaterThan(0);
   expect(state.timeLeft).toBeLessThan(40);
-  await page.screenshot({ path: 'artifacts/m1-run.png' });
+  await page.screenshot({ path: 'artifacts/m2-run.png' });
   expect(errors).toEqual([]);
 });
 
-test('time-up opens Results and Space starts a new run in under 2 seconds', async ({ page }) => {
+test('time-up opens Results, then Space twice goes through the Tree to a new run in under 2 seconds', async ({
+  page,
+}) => {
   const errors = watchErrors(page);
   await startRun(page, 2);
 
@@ -109,9 +111,11 @@ test('time-up opens Results and Space starts a new run in under 2 seconds', asyn
   expect(ended.ended).toBe(true);
   expect(ended.timeLeft).toBe(0);
   await page.waitForTimeout(1300);
-  await page.screenshot({ path: 'artifacts/m1-results.png' });
+  await page.screenshot({ path: 'artifacts/m2-results.png' });
 
   const pressed = Date.now();
+  await page.keyboard.press('Space');
+  await waitForScene(page, 'Tree');
   await page.keyboard.press('Space');
   await page.waitForFunction(() => {
     const s = window.__plinkplinkboom?.getState();
@@ -125,12 +129,14 @@ test('time-up opens Results and Space starts a new run in under 2 seconds', asyn
   expect(errors).toEqual([]);
 });
 
-test('endRun ends the run early and Enter also restarts', async ({ page }) => {
+test('endRun ends the run early and Enter also moves on', async ({ page }) => {
   const errors = watchErrors(page);
   await startRun(page, 3);
 
   await page.evaluate(() => window.__plinkplinkboom?.endRun());
   await waitForScene(page, 'Results');
+  await page.keyboard.press('Enter');
+  await waitForScene(page, 'Tree');
   await page.keyboard.press('Enter');
   await waitForScene(page, 'Run');
   expect((await getState(page)).ended).toBe(false);
@@ -143,7 +149,7 @@ test('the debug hook is absent from a production page without ?debug=1', async (
   await expect(page.locator('canvas')).toBeVisible();
   await page.waitForTimeout(500);
   expect(await page.evaluate(() => typeof window.__plinkplinkboom)).toBe('undefined');
-  await page.screenshot({ path: 'artifacts/m1-boot.png' });
+  await page.screenshot({ path: 'artifacts/m2-title.png' });
 
   // The game still starts and runs without the hook.
   await page.mouse.click(640, 360);

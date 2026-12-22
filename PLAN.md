@@ -22,7 +22,7 @@ States: Not started, In progress, At gate, Changes requested, Accepted.
 ### Tasks
 
 - [x] Scaffold Vite, TypeScript (strict) and Phaser with the pinned versions and every npm script from `AGENTS.md`. Add Biome config and `.gitignore`.
-- [ ] `src/rules`: `rng.ts`, `balance.ts`, `crystals.ts` (Common, Dense, Volatile), `format.ts`, and `run.ts` with the full step from SPEC section 4: spawning, pulse, damage, Volatile blasts through the cascade queue, shard pieces and magnet, combo, timer, time-up sweep.
+- [x] `src/rules`: `rng.ts`, `balance.ts`, `crystals.ts` (Common, Dense, Volatile), `format.ts`, and `run.ts` with the full step from SPEC section 4: spawning, pulse, damage, Volatile blasts through the cascade queue, shard pieces and magnet, combo, timer, time-up sweep.
 - [ ] Unit tests for the rules: pulse timing, overlap hit test, shatter drops and piece counts, blast cascade, combo growth and reset, magnet collection, 50% sweep at time-up, run length, and identical results for the same seed and inputs.
 - [ ] Boot scene that draws every texture in code. Game config at 1280x720, scaled to fit.
 - [ ] Run scene: field, cursor ring, pulse ring, crystals, shard pieces, all pooled. HUD strip with shards, combo and the timer bar.

@@ -1,8 +1,11 @@
 import Phaser from 'phaser';
 import { CRYSTAL_KINDS } from '../rules/crystals';
 import { MAX_CRYSTALS } from '../rules/run';
+import { isUpgradeId, upgradeDef } from '../rules/upgrades';
 import type { RunScene } from '../scenes/Run';
+import type { TreeScene } from '../scenes/Tree';
 import { session } from '../session';
+import { game, saveGame } from '../store';
 
 export interface DebugCrystal {
   x: number;
@@ -16,10 +19,10 @@ export interface DebugState {
   scene: string;
   timeLeft: number;
   runShards: number;
-  /** Milestone 2 fills these in. */
   bank: number;
+  /** Upgrade levels by id. */
   levels: Record<string, number>;
-  /** Crystals on the field. */
+  /** Crystals on the field, the Core included. */
   crystals: number;
   combo: number;
   fps: number;
@@ -34,6 +37,10 @@ export interface DebugState {
 export interface DebugHook {
   getState(): DebugState;
   setSeed(seed: number): void;
+  /** Adds shards to the bank. */
+  grant(shards: number): void;
+  /** Sets an upgrade level, kept between 0 and the upgrade's maximum. */
+  setLevel(id: string, level: number): void;
   setTimeScale(scale: number): void;
   startRun(): void;
   endRun(): void;
@@ -46,21 +53,30 @@ declare global {
 }
 
 /** Installs `window.__plinkplinkboom` (SPEC section 12) for tests and tuning. */
-export function installDebugHook(game: Phaser.Game): void {
+export function installDebugHook(phaser: Phaser.Game): void {
   const runScene = (): RunScene | null => {
-    const scene = game.scene.getScene('Run') as RunScene | null;
-    return scene && game.scene.isActive('Run') ? scene : null;
+    const scene = phaser.scene.getScene('Run') as RunScene | null;
+    return scene && phaser.scene.isActive('Run') ? scene : null;
   };
 
   const topScene = (): string => {
-    const active = game.scene.getScenes(true);
+    const active = phaser.scene.getScenes(true);
     return active.length > 0 ? active[active.length - 1].scene.key : '';
   };
 
   const renderer = (): DebugState['renderer'] => {
-    if (game.renderer.type === Phaser.WEBGL) return 'webgl';
-    if (game.renderer.type === Phaser.CANVAS) return 'canvas';
+    if (phaser.renderer.type === Phaser.WEBGL) return 'webgl';
+    if (phaser.renderer.type === Phaser.CANVAS) return 'canvas';
     return 'other';
+  };
+
+  /** Saves a change made through the hook and shows it wherever the game is right now. */
+  const applyChange = (): void => {
+    saveGame();
+    if (phaser.scene.isActive('Tree')) (phaser.scene.getScene('Tree') as TreeScene).refresh();
+    // A live run picks new levels up at once; a level that adds the Core waits for the
+    // next run, because the Core is placed when a run is created.
+    runScene()?.refreshStats();
   };
 
   window.__plinkplinkboom = {
@@ -77,11 +93,11 @@ export function installDebugHook(game: Phaser.Game): void {
         scene: topScene(),
         timeLeft: state?.timeLeft ?? 0,
         runShards: state?.shards ?? 0,
-        bank: 0,
-        levels: {},
+        bank: game.bank,
+        levels: { ...game.levels },
         crystals: state?.crystalCount ?? 0,
         combo: state?.combo ?? 0,
-        fps: game.loop.actualFps,
+        fps: phaser.loop.actualFps,
         bestCombo: state?.bestCombo ?? 0,
         shattered: state?.shattered ?? 0,
         ended: state?.ended ?? false,
@@ -94,14 +110,26 @@ export function installDebugHook(game: Phaser.Game): void {
       session.seedOverride = seed >>> 0;
     },
 
+    grant(shards) {
+      if (!Number.isFinite(shards)) return;
+      game.bank = Math.max(0, Math.floor(game.bank + shards));
+      applyChange();
+    },
+
+    setLevel(id, level) {
+      if (!isUpgradeId(id) || !Number.isFinite(level)) return;
+      game.levels[id] = Phaser.Math.Clamp(Math.floor(level), 0, upgradeDef(id).maxLevel);
+      applyChange();
+    },
+
     setTimeScale(scale) {
       session.timeScale = Math.max(0, scale);
     },
 
     startRun() {
       // Starting Run from any scene restarts it; the overlay must not outlive the old run.
-      for (const key of ['Title', 'Results', 'Tree', 'Win', 'Pause']) game.scene.stop(key);
-      game.scene.start('Run');
+      for (const key of ['Title', 'Results', 'Tree', 'Win', 'Pause']) phaser.scene.stop(key);
+      phaser.scene.start('Run');
     },
 
     endRun() {

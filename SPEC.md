@@ -2,7 +2,7 @@
 
 "Plink, Plink, Boom" is a working title. This file is the design source of truth. If code and spec disagree, fix the code, or change the spec in the same commit and record why in the Decision log in `PLAN.md`.
 
-Every number in this file is a starting value and lives in `src/rules/balance.ts`. Milestone 4 retunes them.
+Every number in this file lives in the tables under `src/rules` (`balance.ts`, `crystals.ts`, `upgrades.ts`). Milestone 4 tuned them against the simulation; section 10 lists what changed.
 
 ## 1. The game in brief
 
@@ -58,19 +58,19 @@ Pause overlay (Esc, or the tab losing focus): Resume, Mute, Quality (High or Low
 
 | Kind | HP | Shards | Spawn weight | Radius | Notes |
 |---|---|---|---|---|---|
-| Common | 2 | 1 | 70 | 16 px | |
-| Dense | 14 | 6 | 20 | 24 px | |
+| Common | 3 | 1 | 70 | 16 px | |
+| Dense | 14 | 4 | 20 | 24 px | |
 | Volatile | 6 | 2 | 10 | 18 px | On shatter, deals 3 x pulse damage to crystals within 120 px (a crystal is within range when its circle overlaps the blast circle, the same test as the pulse) |
 | Gilded | 10 | 30 | see Gilded Veins | 20 px | Lives 4 s, blinks in its last second, then vanishes with no drop |
 | Amethyst | 60 | 30 | 14 | 30 px | Unlocked by Deep Veins 1 |
 | Ruby | 400 | 240 | 10 | 36 px | Unlocked by Deep Veins 2 |
 | Prism | 2,500 | 1,800 | 7 | 44 px | Unlocked by Deep Veins 3 |
-| Core | 75,000 | none | none | 110 px | See section 6 |
+| Core | 50,000 | none | none | 110 px | See section 6 |
 
 ### 4.3 Spawning
 
 - The run starts with the field filled to its cap.
-- Field cap is **14** crystals. While below the cap, crystals spawn at **3 per second**. Spawns only build up while the field is below the cap, so a full field owes nothing.
+- Field cap is **12** crystals. While below the cap, crystals spawn at **3 per second**. Spawns only build up while the field is below the cap, so a full field owes nothing.
 - While the field is below half its cap, the spawn rate doubles. The field should never sit empty for more than a second.
 - Each spawn picks a kind by weight among unlocked kinds. Before that, it rolls the gilded chance; on success the spawn is a Gilded crystal.
 - Position is uniform random in the playfield, with the whole crystal at least 40 px inside its edges (so the centre is 40 px + radius from an edge), and at least (radius A + radius B + 8 px) from every other crystal. Try 8 positions, then skip this spawn.
@@ -113,11 +113,11 @@ A node is locked until its requirement is met. All effects are per level.
 
 | id | Name | Max | Base | Growth | Effect per level | Requires |
 |---|---|---|---|---|---|---|
-| power | Pulse Power | 10 | 12 | 1.9 | +1 pulse damage | none |
-| quick | Quick Pulse | 8 | 20 | 2.2 | Pulse interval x0.9 | power 1 |
-| flaw | Critical Flaw | 5 | 400 | 2.5 | +6% crit chance | power 3 |
-| fracture | Fracture | 5 | 1,000 | 2.6 | +0.5 crit multiplier | flaw 1 |
-| overcharge | Overcharge | 5 | 5,000 | 3.4 | Pulse damage x1.5 | power 6 |
+| power | Pulse Power | 10 | 12 | 2.0 | +1 pulse damage | none |
+| quick | Quick Pulse | 8 | 25 | 2.0 | Pulse interval x0.9 | power 1 |
+| flaw | Critical Flaw | 5 | 400 | 2.2 | +6% crit chance | power 3 |
+| fracture | Fracture | 5 | 1,000 | 2.3 | +0.5 crit multiplier | flaw 1 |
+| overcharge | Overcharge | 5 | 5,000 | 2.9 | Pulse damage x1.5 | power 6 |
 
 Pulse damage = (1 + power) x 1.5 ^ overcharge.
 
@@ -125,11 +125,11 @@ Pulse damage = (1 + power) x 1.5 ^ overcharge.
 
 | id | Name | Max | Base | Growth | Effect per level | Requires |
 |---|---|---|---|---|---|---|
-| wide | Wide Pulse | 8 | 15 | 2.0 | +12% of base pulse radius | none |
-| chain | Chain Lightning | 5 | 750 | 2.8 | +1 arc | wide 2 |
-| shock | Shockwave | 5 | 1,500 | 3.0 | A shattered crystal deals +10% of its max HP to crystals within 110 px | wide 4 |
-| seeds | Volatile Seeds | 3 | 6,000 | 4.0 | +100% Volatile spawn weight, +50% blast damage | shock 1 |
-| giant | Giant Pulse | 3 | 10,000 | 4.0 | Every 5th, 4th, then 3rd pulse is giant: x1.5 radius, x2 damage | wide 6 |
+| wide | Wide Pulse | 8 | 15 | 1.8 | +12% of base pulse radius | none |
+| chain | Chain Lightning | 5 | 750 | 2.4 | +1 arc | wide 2 |
+| shock | Shockwave | 5 | 1,500 | 2.6 | A shattered crystal deals +10% of its max HP to crystals within 110 px | wide 4 |
+| seeds | Volatile Seeds | 3 | 6,000 | 3.4 | +100% Volatile spawn weight, +50% blast damage | shock 1 |
+| giant | Giant Pulse | 3 | 10,000 | 3.4 | Every 5th, 4th, then 3rd pulse is giant: x1.5 radius, x2 damage | wide 6 |
 
 Chain Lightning: after a pulse that hit at least one crystal, arcs strike the nearest crystals outside the pulse radius and within 320 px of the cursor, one arc per level. Each arc deals 50% of that pulse's damage (so twice as much after a giant pulse) and rolls crit separately. "Outside the pulse radius" means a crystal that pulse did not hit, and each arc strikes a different crystal.
 
@@ -141,11 +141,11 @@ Shockwave uses the same overlap test at 110 px, cannot crit, and adds up per lev
 
 | id | Name | Max | Base | Growth | Effect per level | Requires |
 |---|---|---|---|---|---|---|
-| value | Shard Value | 10 | 25 | 2.0 | +20% shard value | none |
-| magnet | Magnet | 5 | 60 | 2.5 | +40% of base magnet radius | none |
-| gilded | Gilded Veins | 5 | 500 | 2.8 | +1.5% of spawns are Gilded | value 2 |
-| momentum | Momentum | 5 | 600 | 2.8 | +0.3 s combo window, +0.5 combo cap | value 3 |
-| rich | Rich Veins | 5 | 7,500 | 3.7 | Shard value x1.4 | value 6 |
+| value | Shard Value | 10 | 25 | 1.8 | +20% shard value | none |
+| magnet | Magnet | 5 | 60 | 2.2 | +40% of base magnet radius | none |
+| gilded | Gilded Veins | 5 | 500 | 2.4 | +1.5% of spawns are Gilded | value 2 |
+| momentum | Momentum | 5 | 600 | 2.4 | +0.3 s combo window, +0.5 combo cap | value 3 |
+| rich | Rich Veins | 5 | 7,500 | 3.1 | Shard value x1.4 | value 6 |
 
 Shard value multiplier = (1 + 0.2 x value) x 1.4 ^ rich.
 
@@ -153,11 +153,11 @@ Shard value multiplier = (1 + 0.2 x value) x 1.4 ^ rich.
 
 | id | Name | Max | Base | Growth | Effect per level | Requires |
 |---|---|---|---|---|---|---|
-| time | Extra Time | 6 | 40 | 2.5 | +5 s run length | none |
-| dense | Dense Field | 8 | 30 | 2.2 | +5 field cap, spawn rate x1.2 | none |
-| drones | Drones | 4 | 2,000 | 3.2 | +1 drone | dense 2 |
-| deep | Deep Veins | 3 | 1,200 | 18 | Unlocks Amethyst, then Ruby, then Prism | dense 3 |
-| overtime | Overtime | 3 | 4,000 | 4.0 | Each Gilded shatter adds 1 s, up to 3 s per level per run | time 3 |
+| time | Extra Time | 6 | 40 | 2.2 | +5 s run length | none |
+| dense | Dense Field | 8 | 30 | 2.0 | +5 field cap, spawn rate x1.08 | none |
+| drones | Drones | 4 | 2,000 | 2.7 | +1 drone | dense 2 |
+| deep | Deep Veins | 3 | 1,200 | 12 | Unlocks Amethyst, then Ruby, then Prism | dense 3 |
+| overtime | Overtime | 3 | 4,000 | 3.4 | Each Gilded shatter adds 1 s, up to 3 s per level per run | time 3 |
 
 Drones orbit the cursor at 90 px. Every 0.8 s each drone hits the crystal nearest the cursor within 260 px for 50% of pulse damage, with its own crit roll. The drones take turns: with N drones, one fires every 0.8 / N s. A drone with nothing in range skips its shot.
 
@@ -167,7 +167,7 @@ Overtime adds its second at the moment of the shatter, so a Gilded shatter on th
 
 | id | Name | Max | Cost | Effect | Requires |
 |---|---|---|---|---|---|
-| core | Core Breaker | 1 | 600,000 | The Core appears in every run | overcharge 1 and deep 2 |
+| core | Core Breaker | 1 | 300,000 | The Core appears in every run | overcharge 1 and deep 2 |
 
 Totals: 20 upgrades with 111 levels, plus the capstone.
 
@@ -257,7 +257,24 @@ Rules for all feedback: at most one shatter sound per 40 ms; screen shake respec
 | Late-game shatter rate | 10 to 13 per second |
 | Field empty for longer than | never more than 1 s |
 
-The starting numbers above were checked against a rough throughput model, not the real rules. In that model a typical player wins on run 16, a weak one on run 21 and a strong one on run 14. Treat that as a starting point only. `tools/sim.ts` runs the real rules and is the tuning tool.
+`tools/sim.ts` plays the real rules with a weak, a typical and a strong bot and a buyer that takes the cheapest upgrade first. `npm run sim -- --assert` fails when a target is missed, and `npm run verify` runs it. The bots are guesses at players, not measurements of people, so a real first run is the check on them.
+
+How each target is measured: on the median of the playthroughs per bot (5 by default), except that the first-run upgrade count must be 1 or 2 in every playthrough of the typical bot. The late-game shatter rate is the typical bot's mean over its last three runs before the Core attempt.
+
+With the numbers in this file the simulation gives: a first run of about 40 shards (32 to 47 over 12 seeds) that buys Pulse Power and Wide Pulse; a win on run 18 for the typical bot, run 21 for the weak one and run 16 or 17 for the strong one; no run with nothing to buy; 11.4 shatters per second late in the game.
+
+What Milestone 4 changed from the starting numbers, and why:
+
+| Number | Was | Now | Why |
+|---|---|---|---|
+| Common HP | 2 | 3 | First-run shards were 64. Every starting kind paid 0.4 to 0.5 shards per point of damage, so only less pay per pulse brings the first run down |
+| Dense shards | 6 | 4 | With a 3 HP Common, a 6-shard Dense became the best target and the first run stayed above 45 |
+| Field cap | 14 | 12 | The last tenth of first-run income; the largest field is now 52, not 54 |
+| Quick Pulse base cost, Pulse Power growth | 20, 1.9 | 25, 2.0 | A third purchase after the first run now needs 51 shards, not 47 |
+| Dense Field spawn rate per level | x1.2 | x1.08 | Late in the game every crystal dies as it appears, so the shatter rate is the spawn rate: it was 21.8 per second |
+| Cost growth of every upgrade | see section 5 | about 80% of the old growth above 1 | The slower start and the halved late-game spawn rate moved the typical win from run 16 to run 23; cheaper levels bring it back to run 18 |
+| Deep Veins growth | 18 | 12 | Ruby and Prism crystals arrive a run earlier for the weak bot |
+| Core Breaker cost, Core HP | 600,000, 75,000 | 300,000, 50,000 | Late-game income is about half of what it was |
 
 Tuning levers, in the order to reach for them: cost growth factors, Core cost and HP, spawn rate and field cap, crystal HP and shard values, effect sizes.
 
@@ -287,7 +304,7 @@ The tuning panel (Tweakpane, dev builds only) has live sliders for the run rules
 
 ## 13. Performance budget
 
-- 60 fps with the worst-case field: 54 crystals, 400 shard pieces, 600 particles.
+- 60 fps with the worst-case field: 54 crystals, 400 shard pieces, 600 particles. (The largest field the upgrades give is 52 crystals and the Core.)
 - Hard caps: 400 shard pieces (overflow is banked at once), 600 particles, 40 damage numbers.
 - Pool every repeated object. No allocations inside per-frame loops.
 - The 60 fps budget is for a 1280x720 canvas. High quality in a larger window draws up to four times as many pixels (section 3); Low quality and the automatic switch below are what protect a slow machine.

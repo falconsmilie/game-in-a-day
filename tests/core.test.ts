@@ -42,7 +42,7 @@ function loneCore(levels: Partial<Levels>, overrides = {}): RunState {
 
 describe('the Core', () => {
   it('has the spec numbers', () => {
-    expect(CRYSTAL_KINDS[CORE]).toMatchObject({ hp: 75000, shards: 0, weight: 0, radius: 110 });
+    expect(CRYSTAL_KINDS[CORE]).toMatchObject({ hp: 50000, shards: 0, weight: 0, radius: 110 });
   });
 
   it('is not in a run without Core Breaker', () => {
@@ -63,8 +63,8 @@ describe('the Core', () => {
         kind: CORE,
         x: 640,
         y: 400,
-        hp: 75000,
-        maxHp: 75000,
+        hp: 50000,
+        maxHp: 50000,
         radius: 110,
       });
     }
@@ -72,10 +72,10 @@ describe('the Core', () => {
 
   it('does not count toward the field cap', () => {
     const state = coreRun();
-    expect(fieldCount(state)).toBe(14);
-    expect(state.crystalCount).toBe(15);
+    expect(fieldCount(state)).toBe(12);
+    expect(state.crystalCount).toBe(13);
     const dense = coreRun({ dense: 8 });
-    expect(fieldCount(dense)).toBe(54);
+    expect(fieldCount(dense)).toBe(52);
   });
 
   it('keeps other crystals 150 px away, at the start and as the field refills', () => {
@@ -96,8 +96,8 @@ describe('the Core', () => {
     const state = loneCore({ power: 4 });
     // 150 px from the centre: the pulse (70 px) overlaps the Core (110 px).
     advance(state, 0.45, { x: 790, y: 400 });
-    expect(coreOf(state).hp).toBe(74995);
-    expect(coreProgress(state)).toBeCloseTo(5 / 75000, 12);
+    expect(coreOf(state).hp).toBe(49995);
+    expect(coreProgress(state)).toBeCloseTo(5 / 50000, 12);
   });
 
   it('reports a Core hit as a Hit event of the Core kind', () => {
@@ -114,13 +114,13 @@ describe('the Core', () => {
     placeCrystal(state, DENSE, cursor.x, cursor.y);
     const arcs = ofType(advance(state, 0.45, cursor), EventType.Arc);
     expect(arcs.map((a) => a.slot)).toEqual([state.coreSlot]);
-    expect(coreOf(state).hp).toBe(74998);
+    expect(coreOf(state).hp).toBe(49998);
   });
 
   it('is damaged by drones', () => {
     const state = loneCore({ power: 3, drones: 1 }, NO_PULSE);
     advance(state, 0.85, { x: 900, y: 400 });
-    expect(coreOf(state).hp).toBe(74998);
+    expect(coreOf(state).hp).toBe(49998);
   });
 
   it('takes no damage from Volatile blasts', () => {
@@ -129,7 +129,7 @@ describe('the Core', () => {
     placeCrystal(state, VOLATILE, 840, 400);
     const events = advance(state, 0.45, { x: 840, y: 400 });
     expect(ofType(events, EventType.Blast).length).toBe(1);
-    expect(coreOf(state).hp).toBe(75000);
+    expect(coreOf(state).hp).toBe(50000);
   });
 
   it('takes no damage from Shockwave', () => {
@@ -137,23 +137,24 @@ describe('the Core', () => {
     placeCrystal(state, DENSE, 820, 400);
     const events = advance(state, 0.45, { x: 840, y: 400 });
     expect(ofType(events, EventType.Shock).length).toBe(1);
-    expect(coreOf(state).hp).toBe(75000);
+    expect(coreOf(state).hp).toBe(50000);
   });
 
   it('starts every run at full HP', () => {
     const first = coreRun();
     advance(first, 5, CENTRE);
-    expect(coreOf(first).hp).toBeLessThan(75000);
+    expect(coreOf(first).hp).toBeLessThan(50000);
     const second = coreRun();
-    expect(coreOf(second).hp).toBe(75000);
+    expect(coreOf(second).hp).toBe(50000);
     expect(coreProgress(second)).toBe(0);
   });
 
   it('lets other crystals keep spawning and paying out', () => {
-    const state = coreRun();
+    // Seed 2: its starting field has a crystal within reach of the parked pulse.
+    const state = coreRun({}, 2);
     advance(state, 20, { x: 200, y: 250 });
     // The pulse is nowhere near the Core, yet the run earns shards as usual.
-    expect(coreOf(state).hp).toBe(75000);
+    expect(coreOf(state).hp).toBe(50000);
     expect(state.shattered).toBeGreaterThan(0);
     let live = state.shards;
     for (const p of state.pieces) if (p.active) live += p.value;
@@ -262,7 +263,7 @@ describe('banking a Core attempt', () => {
   it('saves the best attempt as the percent of HP removed', () => {
     const game = newGame();
     const first = loneCore({ power: 4 });
-    coreOf(first).hp = 75000 * 0.6;
+    coreOf(first).hp = 50000 * 0.6;
     first.ended = true;
     bankRun(game, first);
     expect(game.stats.coreBestPercent).toBeCloseTo(40, 10);
@@ -270,7 +271,7 @@ describe('banking a Core attempt', () => {
 
     // A worse attempt does not lower it.
     const second = loneCore({ power: 4 });
-    coreOf(second).hp = 75000 * 0.9;
+    coreOf(second).hp = 50000 * 0.9;
     second.ended = true;
     bankRun(game, second);
     expect(game.stats.coreBestPercent).toBeCloseTo(40, 10);
@@ -292,7 +293,7 @@ describe('banking a Core attempt', () => {
 
   it('leaves the Core stats alone in a run without a Core', () => {
     const game = newGame();
-    const state = upgradedRun({}, { pulseDamage: 2 });
+    const state = upgradedRun({}, { pulseDamage: 3 });
     placeCrystal(state, COMMON, 400, 400);
     advance(state, 0.45, { x: 400, y: 400 });
     state.ended = true;

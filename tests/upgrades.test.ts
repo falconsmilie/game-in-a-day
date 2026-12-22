@@ -22,27 +22,27 @@ import {
 
 /** SPEC section 5, row by row: id, name, max, base cost, growth, requirements. */
 const SPEC: [UpgradeId, string, number, number, number, string][] = [
-  ['power', 'Pulse Power', 10, 12, 1.9, ''],
-  ['quick', 'Quick Pulse', 8, 20, 2.2, 'power 1'],
-  ['flaw', 'Critical Flaw', 5, 400, 2.5, 'power 3'],
-  ['fracture', 'Fracture', 5, 1000, 2.6, 'flaw 1'],
-  ['overcharge', 'Overcharge', 5, 5000, 3.4, 'power 6'],
-  ['wide', 'Wide Pulse', 8, 15, 2.0, ''],
-  ['chain', 'Chain Lightning', 5, 750, 2.8, 'wide 2'],
-  ['shock', 'Shockwave', 5, 1500, 3.0, 'wide 4'],
-  ['seeds', 'Volatile Seeds', 3, 6000, 4.0, 'shock 1'],
-  ['giant', 'Giant Pulse', 3, 10000, 4.0, 'wide 6'],
-  ['value', 'Shard Value', 10, 25, 2.0, ''],
-  ['magnet', 'Magnet', 5, 60, 2.5, ''],
-  ['gilded', 'Gilded Veins', 5, 500, 2.8, 'value 2'],
-  ['momentum', 'Momentum', 5, 600, 2.8, 'value 3'],
-  ['rich', 'Rich Veins', 5, 7500, 3.7, 'value 6'],
-  ['time', 'Extra Time', 6, 40, 2.5, ''],
-  ['dense', 'Dense Field', 8, 30, 2.2, ''],
-  ['drones', 'Drones', 4, 2000, 3.2, 'dense 2'],
-  ['deep', 'Deep Veins', 3, 1200, 18, 'dense 3'],
-  ['overtime', 'Overtime', 3, 4000, 4.0, 'time 3'],
-  ['core', 'Core Breaker', 1, 600000, 1, 'overcharge 1, deep 2'],
+  ['power', 'Pulse Power', 10, 12, 2.0, ''],
+  ['quick', 'Quick Pulse', 8, 25, 2.0, 'power 1'],
+  ['flaw', 'Critical Flaw', 5, 400, 2.2, 'power 3'],
+  ['fracture', 'Fracture', 5, 1000, 2.3, 'flaw 1'],
+  ['overcharge', 'Overcharge', 5, 5000, 2.9, 'power 6'],
+  ['wide', 'Wide Pulse', 8, 15, 1.8, ''],
+  ['chain', 'Chain Lightning', 5, 750, 2.4, 'wide 2'],
+  ['shock', 'Shockwave', 5, 1500, 2.6, 'wide 4'],
+  ['seeds', 'Volatile Seeds', 3, 6000, 3.4, 'shock 1'],
+  ['giant', 'Giant Pulse', 3, 10000, 3.4, 'wide 6'],
+  ['value', 'Shard Value', 10, 25, 1.8, ''],
+  ['magnet', 'Magnet', 5, 60, 2.2, ''],
+  ['gilded', 'Gilded Veins', 5, 500, 2.4, 'value 2'],
+  ['momentum', 'Momentum', 5, 600, 2.4, 'value 3'],
+  ['rich', 'Rich Veins', 5, 7500, 3.1, 'value 6'],
+  ['time', 'Extra Time', 6, 40, 2.2, ''],
+  ['dense', 'Dense Field', 8, 30, 2.0, ''],
+  ['drones', 'Drones', 4, 2000, 2.7, 'dense 2'],
+  ['deep', 'Deep Veins', 3, 1200, 12, 'dense 3'],
+  ['overtime', 'Overtime', 3, 4000, 3.4, 'time 3'],
+  ['core', 'Core Breaker', 1, 300000, 1, 'overcharge 1, deep 2'],
 ];
 
 function withLevels(overrides: Partial<Levels>): Levels {
@@ -116,17 +116,18 @@ describe('cost', () => {
 
   it('gives the numbers worked out by hand', () => {
     expect(cost('power', 0)).toBe(12);
-    // 12 x 1.9 = 22.8
-    expect(cost('power', 1)).toBe(23);
-    // 20 x 2.2 ^ 2 = 96.8
-    expect(cost('quick', 2)).toBe(97);
-    expect(cost('value', 9)).toBe(12800);
+    // 12 x 2.0 = 24
+    expect(cost('power', 1)).toBe(24);
+    // 25 x 2.0 ^ 2 = 100
+    expect(cost('quick', 2)).toBe(100);
+    // 25 x 1.8 ^ 9 = 4,958.98
+    expect(cost('value', 9)).toBe(4959);
     expect(cost('deep', 0)).toBe(1200);
-    expect(cost('deep', 1)).toBe(21600);
-    expect(cost('deep', 2)).toBe(388800);
-    // 5,000 x 3.4 ^ 4 = 668,168
-    expect(cost('overcharge', 4)).toBe(668168);
-    expect(cost('core', 0)).toBe(600000);
+    expect(cost('deep', 1)).toBe(14400);
+    expect(cost('deep', 2)).toBe(172800);
+    // 5,000 x 2.9 ^ 4 = 353,640.5, and a half rounds up.
+    expect(cost('overcharge', 4)).toBe(353641);
+    expect(cost('core', 0)).toBe(300000);
   });
 
   it('gives Infinity as the next cost of a maxed upgrade', () => {
@@ -194,7 +195,7 @@ describe('node state and purchase', () => {
     expect(game.bank).toBe(88);
     expect(purchase(game, 'power')).toBe(true);
     expect(game.levels.power).toBe(2);
-    expect(game.bank).toBe(65);
+    expect(game.bank).toBe(64);
   });
 
   it('refuses a purchase that is not affordable, locked or maxed', () => {

@@ -7,6 +7,8 @@
  *   npm run sim -- --assert     also exit 1 when a target in SPEC section 10 is missed
  *   npm run sim -- --seeds 8    playthroughs per bot (default 5)
  *   npm run sim -- --quiet      summary only
+ *   npm run sim -- --set spawn.rate=2.5 --set crystal.dense.shards=5
+ *                               try numbers without editing the tables
  */
 import { balance } from '../src/rules/balance';
 import { CRYSTAL_KINDS, kindIndex } from '../src/rules/crystals';
@@ -32,6 +34,7 @@ import {
   isUnlocked,
   purchase,
   UPGRADE_IDS,
+  UPGRADES,
   type UpgradeId,
 } from '../src/rules/upgrades';
 
@@ -423,9 +426,40 @@ function argNumber(name: string, fallback: number): number {
   return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
 }
 
+/**
+ * `--set path=value` changes one number for this simulation only, so a value can be tried
+ * without editing a table. Paths: `spawn.rate` (anything in `balance`),
+ * `crystal.dense.shards`, `upgrade.power.growth`.
+ */
+function applyOverride(text: string): string {
+  const eq = text.indexOf('=');
+  const path = eq > 0 ? text.slice(0, eq).split('.') : [];
+  const value = Number(text.slice(eq + 1));
+  if (path.length < 2 || !Number.isFinite(value)) throw new Error(`--set: cannot read "${text}"`);
+
+  let node: unknown = balance;
+  if (path[0] === 'crystal') node = CRYSTAL_KINDS.find((kind) => kind.id === path[1]);
+  if (path[0] === 'upgrade') node = UPGRADES.find((def) => def.id === path[1]);
+  const keys = path[0] === 'crystal' || path[0] === 'upgrade' ? path.slice(2) : path;
+  for (const key of keys.slice(0, -1)) {
+    node = typeof node === 'object' && node !== null ? Reflect.get(node, key) : undefined;
+  }
+  const last = keys[keys.length - 1];
+  if (typeof node !== 'object' || node === null || typeof Reflect.get(node, last) !== 'number') {
+    throw new Error(`--set: no number at "${path.join('.')}"`);
+  }
+  const before = Reflect.get(node, last);
+  Reflect.set(node, last, value);
+  return `${path.join('.')}: ${before} -> ${value}`;
+}
+
 const seeds = argNumber('--seeds', 5);
 const quiet = process.argv.includes('--quiet');
 const assert = process.argv.includes('--assert');
+const overrides: string[] = [];
+for (let i = 0; i < process.argv.length - 1; i++) {
+  if (process.argv[i] === '--set') overrides.push(applyOverride(process.argv[i + 1]));
+}
 
 const byBot = new Map<string, Playthrough[]>();
 for (const bot of BOTS) {
@@ -474,7 +508,7 @@ const longestEmpty = Math.max(...everyRun.map((r) => r.longestEmpty));
 const checks: Check[] = [
   {
     target: 'Shards from the first run: 30 to 45',
-    measured: `mean ${mean(firstRunShards).toFixed(1)} (typical bot)`,
+    measured: `mean ${mean(firstRunShards).toFixed(1)}, range ${Math.min(...firstRunShards)} to ${Math.max(...firstRunShards)} (typical bot)`,
     pass: mean(firstRunShards) >= 30 && mean(firstRunShards) <= 45,
   },
   {
@@ -515,6 +549,7 @@ const checks: Check[] = [
 ];
 
 console.log(`\nSummary: ${seeds} playthroughs per bot, real rules, greedy buyer`);
+for (const line of overrides) console.log(`  --set ${line}`);
 for (const bot of BOTS) {
   const runs = runsToWin(bot.name);
   console.log(`  ${bot.name.padEnd(8)} runs to win: ${shown(runs)}`);

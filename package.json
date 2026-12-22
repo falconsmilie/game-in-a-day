@@ -16,7 +16,7 @@
     "sim": "tsx tools/sim.ts",
     "build": "tsc --noEmit && vite build",
     "smoke": "npm run build && playwright test",
-    "verify": "npm run check && npm run sim && npm run build && npm run smoke"
+    "verify": "npm run check && npm run sim -- --assert && npm run build && npm run smoke"
   },
   "dependencies": {
     "@fontsource/jetbrains-mono": "5.3.1",

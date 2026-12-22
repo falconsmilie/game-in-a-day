@@ -30,7 +30,7 @@ export const balance = {
     critMult: 2,
   },
   spawn: {
-    fieldCap: 14,
+    fieldCap: 12,
     /** Crystals per second while the field is below its cap. */
     rate: 3,
     /** Below this fraction of the cap the spawn rate is multiplied. */
@@ -92,7 +92,7 @@ export const balance = {
     timeSeconds: 5,
     /** Dense Field: crystals added to the field cap; the spawn rate is multiplied. */
     denseCap: 5,
-    denseRateMult: 1.2,
+    denseRateMult: 1.08,
     /** Overtime: seconds one Gilded shatter adds, and the most a run can gain per level. */
     overtimeSeconds: 1,
     overtimeMaxSeconds: 3,

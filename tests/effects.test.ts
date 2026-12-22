@@ -80,13 +80,13 @@ describe('Pulse Power, Quick Pulse, Wide Pulse and Overcharge', () => {
     const base = upgradedRun({});
     const missed = placeCrystal(base, COMMON, CURSOR.x + 100, CURSOR.y);
     advance(base, 0.45, CURSOR);
-    expect(base.crystals[missed].hp).toBe(2);
+    expect(base.crystals[missed].hp).toBe(3);
 
     const wide = upgradedRun({ wide: 2 });
     const reached = placeCrystal(wide, COMMON, CURSOR.x + 100, CURSOR.y);
     const pulse = ofType(advance(wide, 0.45, CURSOR), EventType.Pulse)[0];
     expect(pulse.value).toBeCloseTo(86.8, 10);
-    expect(wide.crystals[reached].hp).toBe(1);
+    expect(wide.crystals[reached].hp).toBe(2);
   });
 });
 
@@ -151,7 +151,7 @@ describe('Chain Lightning', () => {
     expect(state.crystals[field.near].hp).toBe(12);
     expect(state.crystals[field.middle].hp).toBe(12);
     expect(state.crystals[field.far].hp).toBe(14);
-    expect(state.crystals[field.outside].hp).toBe(2);
+    expect(state.crystals[field.outside].hp).toBe(3);
   });
 
   it('reaches at most 320 px from the cursor and never strikes a crystal twice', () => {
@@ -161,7 +161,7 @@ describe('Chain Lightning', () => {
     // Five arcs are owed, but only three crystals are in range and not under the pulse.
     expect(arcs.map((a) => a.slot)).toEqual([field.near, field.middle, field.far]);
     expect(state.crystals[field.under].hp).toBe(10);
-    expect(state.crystals[field.outside].hp).toBe(2);
+    expect(state.crystals[field.outside].hp).toBe(3);
   });
 
   it('includes a crystal whose edge is exactly 320 px away', () => {
@@ -191,7 +191,8 @@ describe('Chain Lightning', () => {
   });
 
   it('can shatter its target, which then joins the combo', () => {
-    const state = upgradedRun({ power: 3, chain: 1 });
+    // Pulse damage 6, so the arc deals 3: the full HP of a Common.
+    const state = upgradedRun({ power: 5, chain: 1 });
     tough(state, CURSOR.x, CURSOR.y);
     const target = placeCrystal(state, COMMON, CURSOR.x + 150, CURSOR.y);
     advance(state, 0.45, CURSOR);
@@ -229,18 +230,18 @@ describe('Shockwave', () => {
   });
 
   it('never crits, and can shatter a neighbour, which sends its own Shockwave', () => {
-    const state = upgradedRun({ shock: 2 }, { pulseDamage: 14, critChance: 1 });
+    const state = upgradedRun({ shock: 3 }, { pulseDamage: 14, critChance: 1 });
     placeCrystal(state, DENSE, CURSOR.x, CURSOR.y);
-    // 2.8 damage is enough for a Common (2 HP).
+    // 30% of 14 is 4.2 damage: enough for a Common (3 HP).
     const weak = placeCrystal(state, COMMON, CURSOR.x + 120, CURSOR.y);
-    // Out of the first Shockwave, inside the Common's: it takes 20% of 2.
+    // Out of the first Shockwave, inside the Common's: it takes 30% of 3.
     const beyond = placeCrystal(state, DENSE, CURSOR.x + 250, CURSOR.y);
     const events = advance(state, 0.45, CURSOR);
 
     expect(state.crystals[weak].active).toBe(false);
     expect(state.shattered).toBe(2);
     expect(ofType(events, EventType.Shock).length).toBe(2);
-    expect(state.crystals[beyond].hp).toBeCloseTo(13.6, 10);
+    expect(state.crystals[beyond].hp).toBeCloseTo(13.1, 10);
     const shockHits = ofType(events, EventType.Hit).filter((h) => h.slot !== 0);
     expect(shockHits.length).toBe(2);
     expect(shockHits.every((h) => !h.crit)).toBe(true);
@@ -490,13 +491,13 @@ describe('Drones', () => {
     advance(state, 0.85, CURSOR);
     expect(state.crystals[nearer].hp).toBe(13);
     expect(state.crystals[further].hp).toBe(14);
-    expect(state.crystals[outOfRange].hp).toBe(2);
+    expect(state.crystals[outOfRange].hp).toBe(3);
 
     const alone = upgradedRun({ power: 1, drones: 1 }, NO_PULSE);
     const lonely = placeCrystal(alone, COMMON, CURSOR.x, CURSOR.y - 277);
     const events = advance(alone, 5, CURSOR);
     expect(ofType(events, EventType.DroneHit).length).toBe(0);
-    expect(alone.crystals[lonely].hp).toBe(2);
+    expect(alone.crystals[lonely].hp).toBe(3);
   });
 
   it('rolls its own crit', () => {
@@ -508,7 +509,8 @@ describe('Drones', () => {
   });
 
   it('can shatter a crystal', () => {
-    const state = upgradedRun({ power: 3, drones: 1 }, NO_PULSE);
+    // Pulse damage 6, so a drone hit deals 3: the full HP of a Common.
+    const state = upgradedRun({ power: 5, drones: 1 }, NO_PULSE);
     placeCrystal(state, COMMON, CURSOR.x + 200, CURSOR.y);
     const events = advance(state, 0.85, CURSOR);
     expect(ofType(events, EventType.Shatter).length).toBe(1);
@@ -520,7 +522,7 @@ describe('Drones', () => {
     const slot = placeCrystal(state, COMMON, CURSOR.x + 100, CURSOR.y);
     const events = advance(state, 5, CURSOR);
     expect(ofType(events, EventType.DroneHit).length).toBe(0);
-    expect(state.crystals[slot].hp).toBe(2);
+    expect(state.crystals[slot].hp).toBe(3);
   });
 });
 
@@ -595,15 +597,15 @@ describe('Shard Value and Rich Veins', () => {
     const state = upgradedRun({ value: 5 }, { pulseDamage: 14 });
     placeCrystal(state, DENSE, FAR.x, FAR.y);
     const shatter = ofType(advance(state, 0.45, FAR), EventType.Shatter)[0];
-    // 6 shards x 2 x combo 1.05.
-    expect(shatter.value).toBeCloseTo(12.6, 10);
+    // 4 shards x 2 x combo 1.05.
+    expect(shatter.value).toBeCloseTo(8.4, 10);
   });
 
   it('Rich Veins multiplies on top: x1.4 per level', () => {
     const state = upgradedRun({ value: 5, rich: 2 }, { pulseDamage: 14 });
     placeCrystal(state, DENSE, FAR.x, FAR.y);
     const shatter = ofType(advance(state, 0.45, FAR), EventType.Shatter)[0];
-    expect(shatter.value).toBeCloseTo(6 * 2 * 1.96 * 1.05, 10);
+    expect(shatter.value).toBeCloseTo(4 * 2 * 1.96 * 1.05, 10);
   });
 
   it('does not change how many pieces a kind breaks into', () => {
@@ -614,7 +616,7 @@ describe('Shard Value and Rich Veins', () => {
   });
 
   it('reaches the bank through collection', () => {
-    const state = upgradedRun({ value: 5 }, { pulseDamage: 2 });
+    const state = upgradedRun({ value: 5 }, { pulseDamage: 3 });
     placeCrystal(state, COMMON, CURSOR.x, CURSOR.y);
     advance(state, 2, CURSOR);
     expect(state.shards).toBeCloseTo(2.1, 10);
@@ -623,7 +625,7 @@ describe('Shard Value and Rich Veins', () => {
 
 describe('Momentum', () => {
   it('adds 0.3 s to the combo window per level', () => {
-    const state = upgradedRun({ momentum: 2 }, { pulseDamage: 2 });
+    const state = upgradedRun({ momentum: 2 }, { pulseDamage: 3 });
     placeCrystal(state, COMMON, CURSOR.x, CURSOR.y);
     advance(state, 0.45, CURSOR);
     expect(state.combo).toBe(1);
@@ -651,7 +653,7 @@ describe('Momentum', () => {
     state.combo = 100;
     placeCrystal(state, DENSE, FAR.x, FAR.y);
     const shatter = ofType(advance(state, 0.45, FAR), EventType.Shatter)[0];
-    expect(shatter.value).toBeCloseTo(6 * 4.5, 10);
+    expect(shatter.value).toBeCloseTo(4 * 4.5, 10);
   });
 });
 
@@ -667,23 +669,25 @@ describe('Extra Time', () => {
 describe('Dense Field', () => {
   it('adds 5 to the field cap per level', () => {
     for (let seed = 1; seed <= 10; seed++) {
-      expect(createRun(seed, deriveStats(levelsWith({ dense: 2 }))).crystalCount).toBe(24);
+      expect(createRun(seed, deriveStats(levelsWith({ dense: 2 }))).crystalCount).toBe(22);
     }
-    expect(createRun(1, deriveStats(levelsWith({ dense: 8 }))).crystalCount).toBe(54);
+    expect(createRun(1, deriveStats(levelsWith({ dense: 8 }))).crystalCount).toBe(52);
   });
 
-  it('multiplies the spawn rate by 1.2 per level', () => {
-    // Spawn rate 3 x 1.44 = 4.32, doubled while the field is below half its cap of 24.
-    const state = upgradedRun({ dense: 2 }, { spawnRate: 4.32, ...NO_PULSE });
-    expect(deriveStats(levelsWith({ dense: 2 })).spawnRate).toBeCloseTo(4.32, 10);
-    advance(state, 1, FAR);
-    expect(state.crystalCount).toBe(8);
+  it('multiplies the spawn rate by 1.08 per level', () => {
+    // Spawn rate 3 x 1.1664 = 3.4992, doubled while the field is below half its cap of 22.
+    const state = upgradedRun({ dense: 2 }, { spawnRate: 3.4992, ...NO_PULSE });
+    expect(deriveStats(levelsWith({ dense: 2 })).spawnRate).toBeCloseTo(3.4992, 10);
+    // 1.5 s x 6.9984 = 10.5 spawns owed, well clear of a spawn instant. At 1 s it would
+    // be 6.998: one rounding error away from a seventh spawn.
+    advance(state, 1.5, FAR);
+    expect(state.crystalCount).toBe(10);
   });
 
   it('refills to the raised cap and never past it', () => {
-    const state = upgradedRun({ dense: 2 }, { spawnRate: 4.32, ...NO_PULSE });
+    const state = upgradedRun({ dense: 2 }, { spawnRate: 3.4992, ...NO_PULSE });
     advance(state, 20, FAR);
-    expect(state.crystalCount).toBe(24);
+    expect(state.crystalCount).toBe(22);
   });
 });
 
@@ -744,7 +748,7 @@ describe('a fully upgraded run', () => {
     const b = play();
     expect(a.state.shattered).toBeGreaterThan(500);
     expect(a.state.shards).toBeGreaterThan(100000);
-    expect(a.state.crystalCount).toBeLessThanOrEqual(54);
+    expect(a.state.crystalCount).toBeLessThanOrEqual(52);
     expect(b.state.shards).toBe(a.state.shards);
     expect(b.state.shattered).toBe(a.state.shattered);
     expect(b.events).toBe(a.events);

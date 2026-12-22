@@ -3,7 +3,7 @@ import { CRYSTAL_KINDS, kindIndex } from './crystals';
 import { createRng, nextFloat, type Rng } from './rng';
 import { baseStats, type RunStats } from './stats';
 
-/** Crystal slots. Above the largest field cap the upgrades can reach (54), with headroom. */
+/** Crystal slots. Above the largest field cap the upgrades can reach (52), with headroom. */
 export const MAX_CRYSTALS = 64;
 /** Hard cap on loose shard pieces (SPEC section 13). Overflow is banked at once. */
 export const MAX_PIECES = 400;

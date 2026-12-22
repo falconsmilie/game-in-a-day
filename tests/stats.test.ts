@@ -31,7 +31,7 @@ describe('base stats', () => {
       shockDamage: 0,
       blastMult: 1,
       drones: 0,
-      fieldCap: 14,
+      fieldCap: 12,
       spawnRate: 3,
       gildedChance: 0,
       overtimeMax: 0,
@@ -162,13 +162,13 @@ describe('Time', () => {
     expect(statsFor({ time: 6 }).runSeconds).toBe(75);
   });
 
-  it('Dense Field adds 5 to the field cap and multiplies the spawn rate by 1.2 per level', () => {
+  it('Dense Field adds 5 to the field cap and multiplies the spawn rate by 1.08 per level', () => {
     const one = statsFor({ dense: 1 });
-    expect(one.fieldCap).toBe(19);
-    expect(one.spawnRate).toBeCloseTo(3.6, 10);
+    expect(one.fieldCap).toBe(17);
+    expect(one.spawnRate).toBeCloseTo(3.24, 10);
     const eight = statsFor({ dense: 8 });
-    expect(eight.fieldCap).toBe(54);
-    expect(eight.spawnRate).toBeCloseTo(3 * 1.2 ** 8, 10);
+    expect(eight.fieldCap).toBe(52);
+    expect(eight.spawnRate).toBeCloseTo(3 * 1.08 ** 8, 10);
   });
 
   it('Drones adds one drone per level', () => {
@@ -220,7 +220,7 @@ describe('every upgrade', () => {
 
   it('keeps the field cap within the crystal slots at max level', () => {
     const stats = deriveStats(maxLevels());
-    expect(stats.fieldCap).toBe(54);
+    expect(stats.fieldCap).toBe(52);
     expect(stats.pulseInterval).toBeGreaterThan(0.1);
     expect(stats.critChance).toBeLessThanOrEqual(1);
   });

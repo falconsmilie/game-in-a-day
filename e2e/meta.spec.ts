@@ -306,7 +306,7 @@ test('a forced Core break reaches the Win screen', async ({ page }) => {
   await waitForScene(page, 'Run');
   const start = await getState(page);
   const core = start.field.find((c) => c.kind === 'core');
-  expect(core).toMatchObject({ x: 640, y: 400, hp: 75000 });
+  expect(core).toMatchObject({ x: 640, y: 400, hp: 50000 });
   await moveGame(page, 640, 400);
   await page.waitForTimeout(600);
   await page.screenshot({ path: 'artifacts/m3-core.png' });

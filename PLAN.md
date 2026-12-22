@@ -8,8 +8,8 @@ Four milestones, each on its own branch, each ending at a gate where Shane plays
 |---|---|---|---|
 | 1 | Scaffold and core toy | `m1-core-toy` | Accepted |
 | 2 | Meta loop and content | `m2-meta-content` | Accepted |
-| 3 | Feel and look | `m3-feel-look` | At gate |
-| 4 | Balance, performance, ship | `m4-ship` | Not started |
+| 3 | Feel and look | `m3-feel-look` | Accepted |
+| 4 | Balance, performance, ship | `m4-ship` | In progress |
 
 States: Not started, In progress, At gate, Changes requested, Accepted.
 
@@ -338,7 +338,7 @@ _Agent fills this in, then stops._
 
 ### Tasks
 
-- [ ] Tune `balance.ts` with `npm run sim` until every target in SPEC section 10 passes for weak, typical and strong bots. Turn on `--assert` in `verify`. Update the numbers in `SPEC.md`.
+- [x] Tune `balance.ts` with `npm run sim` until every target in SPEC section 10 passes for weak, typical and strong bots. Turn on `--assert` in `verify`. Update the numbers in `SPEC.md`.
 - [ ] Worst-case performance scene through the debug hook (54 crystals, 400 pieces, 600 particles). Record frame times. Add the automatic switch to Low quality.
 - [ ] Check that nothing allocates in the hot paths. Fix what the profile shows.
 - [ ] Run the smoke tests in Chromium, Firefox and WebKit. Check touch input.
@@ -473,6 +473,15 @@ Never cut: the feel list for hit, shatter and collect; saving; the Core and the 
 | 2026-12-22 | M3: I deleted the seven `m2-*.png` files in `artifacts/` | The smoke tests wrote to those names until this task, so my runs today had overwritten them with Milestone 3 pictures under Milestone 2 names. `artifacts/` is not in git; `npm run smoke` on `m2-meta-content` makes the originals again |
 | 2026-12-22 | M3: frame time at the gate, late-game upgrades, pointer circling for 10 s, headless Chromium on software WebGL (SwiftShader). High: 57.3 ms mean at 1280x720, 123.6 ms at 1920x1080, 230.9 ms at 2560x1440. Low: 22.7 ms in a 1280x720 window, 27.3 ms in a 1920x1080 one. Before this milestone's effects and bloom: 17.1, 30.6 and 51.4 ms | Software rendering pays for every pixel of every pass on the CPU, so bloom is most of the High cost there. It shows the relative cost, not what a GPU does. The automatic switch to Low is a Milestone 4 task; until then a slow machine has to be set to Low by hand |
 | 2026-12-22 | M3: the rule for which hits show a damage number is `showsDamageNumber()` in `src/view/feedback.ts`, a pure function with a unit test; the share (10%) is `balance.feel.damageNumberShare` | It is one of the three shared rules of SPEC 8 and the only one that had no test |
+| 2026-12-22 | M4: `m4-ship` was branched from `main` at `334d396`, which is also the tip of `m3-feel-look` and of `origin/main` | The kickoff says Milestone 3 is merged; after a fetch it was. Nothing to work around this time |
+| 2026-12-22 | M4: the balance is tuned to the three simulation bots as they were built in Milestone 2. The bots and the way each target is measured were not changed | The task is to make the game hit the targets, not the yardstick. The bots are still guesses at players: if a real first run on a fresh save scores far from 30 to 45 shards, the bots are what is wrong and the numbers want another pass |
+| 2026-12-22 | M4: Common HP 2 to 3, Dense shards 6 to 4, field cap 14 to 12 (SPEC 4.2, 4.3 and 10 updated). First-run shards for the typical bot went from 64 to about 40 | Every starting kind paid 0.4 to 0.5 shards per point of damage, and a run is pulse-limited, so only less pay per pulse lowers the first run: a lower combo step gave 57, a sparser field 53. A Common cannot pay less than 1 shard, so it takes one more pulse. This slows the zero-upgrade run that Gate A accepted: a Common now takes 1.2 s under the pulse, and 0.8 s again after the first level of Pulse Power |
+| 2026-12-22 | M4: Quick Pulse base cost 20 to 25 and Pulse Power growth 1.9 to 2.0 | After Pulse Power (12) and Wide Pulse (15) the next cheapest purchase is now 24, so a third purchase needs 51 shards. First runs range from 32 to 47 over 12 seeds; at 47 the old costs allowed a third |
+| 2026-12-22 | M4: Dense Field multiplies the spawn rate by 1.08 per level, not 1.2. Late-game shatter rate went from 21.8 to 11.4 per second | Late in the game the player clears the field as it fills, so the shatter rate is the spawn rate: 3 x 1.2^8 doubled below half the cap is 25.8 per second. 3 x 1.08^8 doubled is 11.1 |
+| 2026-12-22 | M4: every cost growth factor is lower (about 80% of its distance above 1, rounded to one decimal), Deep Veins growth 18 to 12, Core Breaker 600,000 to 300,000, Core HP 75,000 to 50,000. Runs to win: weak 21, typical 18, strong 16 or 17 | The two changes above slowed the start and halved late-game income, which moved the wins to runs 27, 23 and 21. The spec's order of levers puts cost growth first and the Core second. Core cost and HP made no difference between 250,000 and 300,000 or between 40,000 and 50,000: Deep Veins 2 is what gates Core Breaker for the cheapest-first buyer |
+| 2026-12-22 | M4: `npm run sim` takes `--set path=value` (`spawn.rate`, `crystal.dense.shards`, `upgrade.power.growth`) to try a number without editing a table, and prints the range of first-run shards | Each tuning step above was a batch of simulations run side by side; editing three tables per try was the slow part |
+| 2026-12-22 | M4: 69 unit tests pinned the old numbers or used them as fixtures. Spec-table tests now pin the new literals; fixture tests keep their scenario with a changed input (for example pulse damage 3, not 2, to shatter a Common in one pulse). No test was removed and no tolerance loosened; the count is still 293 | The numbers are the spec's, and the spec changed in the same commit. Three smoke-test pins (12 starting crystals, 52 at the maximum, Core HP 50,000) changed the same way |
+| 2026-12-22 | M4: the SPEC 13 worst case stays at 54 crystals although the largest field is now 52 and the Core | The budget should not shrink because a number was tuned; 54 is still more than the game can show |
 
 ## Questions for Shane
 

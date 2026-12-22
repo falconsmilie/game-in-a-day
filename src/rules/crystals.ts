@@ -28,7 +28,7 @@ export const CRYSTAL_KINDS: readonly CrystalKind[] = [
   {
     id: 'common',
     name: 'Common',
-    hp: 2,
+    hp: 3,
     shards: 1,
     weight: 70,
     radius: 16,
@@ -43,7 +43,7 @@ export const CRYSTAL_KINDS: readonly CrystalKind[] = [
     id: 'dense',
     name: 'Dense',
     hp: 14,
-    shards: 6,
+    shards: 4,
     weight: 20,
     radius: 24,
     color: 0x4f7cff,
@@ -128,7 +128,7 @@ export const CRYSTAL_KINDS: readonly CrystalKind[] = [
     // Never spawned by weight: Core Breaker puts one at the centre of every run.
     id: 'core',
     name: 'Core',
-    hp: 75000,
+    hp: 50000,
     shards: 0,
     weight: 0,
     radius: 110,

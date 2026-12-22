@@ -32,8 +32,8 @@ function activeCrystals(state: RunState) {
 describe('crystal table', () => {
   it('has the three starting kinds with the spec numbers', () => {
     expect(CRYSTAL_KINDS.slice(0, 3).map((k) => k.id)).toEqual(['common', 'dense', 'volatile']);
-    expect(CRYSTAL_KINDS[COMMON]).toMatchObject({ hp: 2, shards: 1, weight: 70, radius: 16 });
-    expect(CRYSTAL_KINDS[DENSE]).toMatchObject({ hp: 14, shards: 6, weight: 20, radius: 24 });
+    expect(CRYSTAL_KINDS[COMMON]).toMatchObject({ hp: 3, shards: 1, weight: 70, radius: 16 });
+    expect(CRYSTAL_KINDS[DENSE]).toMatchObject({ hp: 14, shards: 4, weight: 20, radius: 24 });
     expect(CRYSTAL_KINDS[VOLATILE]).toMatchObject({
       hp: 6,
       shards: 2,
@@ -48,7 +48,7 @@ describe('crystal table', () => {
 describe('spawning', () => {
   it('starts with the field filled to its cap', () => {
     for (let seed = 1; seed <= 20; seed++) {
-      expect(createRun(seed).crystalCount).toBe(14);
+      expect(createRun(seed).crystalCount).toBe(12);
     }
   });
 
@@ -78,20 +78,20 @@ describe('spawning', () => {
 
   it('spawns at double rate below half the cap, then at the base rate', () => {
     const state = emptyRun({ spawnRate: 3, pulseInterval: 1000 });
-    // Below 7 of 14 the rate is 6 per second. Checkpoints sit away from spawn instants.
-    advance(state, 1.05, FAR);
-    expect(state.crystalCount).toBe(6);
+    // Below 6 of 12 the rate is 6 per second. Checkpoints sit away from spawn instants.
+    advance(state, 0.9, FAR);
+    expect(state.crystalCount).toBe(5);
     advance(state, 0.15, FAR);
-    expect(state.crystalCount).toBe(7);
-    // From 7 up the rate is 3 per second: 0.2 owed + 3.0 gives three more.
+    expect(state.crystalCount).toBe(6);
+    // From 6 up the rate is 3 per second: 0.2 owed + 3.0 gives three more.
     advance(state, 1, FAR);
-    expect(state.crystalCount).toBe(10);
+    expect(state.crystalCount).toBe(9);
   });
 
   it('never goes over the cap', () => {
     const state = emptyRun({ spawnRate: 3, pulseInterval: 1000 });
     advance(state, 10, FAR);
-    expect(state.crystalCount).toBe(14);
+    expect(state.crystalCount).toBe(12);
   });
 
   it('picks kinds by weight', () => {
@@ -152,8 +152,8 @@ describe('pulse', () => {
     const touching = placeCrystal(state, COMMON, CURSOR.x + 86, CURSOR.y);
     const outside = placeCrystal(state, COMMON, CURSOR.x, CURSOR.y + 86.5);
     advance(state, 0.45, CURSOR);
-    expect(state.crystals[touching].hp).toBe(1);
-    expect(state.crystals[outside].hp).toBe(2);
+    expect(state.crystals[touching].hp).toBe(2);
+    expect(state.crystals[outside].hp).toBe(3);
   });
 
   it('deals pulse damage to every crystal in range and reports the hits', () => {
@@ -192,18 +192,19 @@ describe('pulse', () => {
 });
 
 describe('shattering and drops', () => {
-  it('shatters a Common on the second pulse', () => {
+  it('shatters a Common on the third pulse', () => {
     const state = emptyRun();
     const slot = placeCrystal(state, COMMON, CURSOR.x, CURSOR.y);
-    advance(state, 0.45, CURSOR);
+    // Two pulses, at 0.4 s and 0.8 s, leave it standing.
+    advance(state, 0.85, CURSOR);
     expect(state.crystals[slot].active).toBe(true);
     const events = advance(state, 0.4, CURSOR);
     expect(state.crystals[slot].active).toBe(false);
     expect(state.shattered).toBe(1);
     expect(state.crystalCount).toBe(0);
     expect(ofType(events, EventType.Shatter).length).toBe(1);
-    expect(state.firstShatterAt).toBeGreaterThan(0.79);
-    expect(state.firstShatterAt).toBeLessThan(0.85);
+    expect(state.firstShatterAt).toBeGreaterThan(1.19);
+    expect(state.firstShatterAt).toBeLessThan(1.25);
   });
 
   it('breaks a drop into clamp(ceil(log2(value + 1)), 1, 6) pieces', () => {
@@ -222,25 +223,25 @@ describe('shattering and drops', () => {
     // Pulse at the crystal, then leave at once so nothing is collected.
     const events = advance(state, 0.45, FAR);
     const shatter = ofType(events, EventType.Shatter)[0];
-    // 6 shards x combo multiplier 1.05 for the first shatter.
-    expect(shatter.value).toBeCloseTo(6.3, 10);
+    // 4 shards x combo multiplier 1.05 for the first shatter.
+    expect(shatter.value).toBeCloseTo(4.2, 10);
     expect(shatter.count).toBe(1);
     advance(state, 0.1, CURSOR);
     const pieces = state.pieces.filter((p) => p.active);
     expect(pieces.length).toBe(3);
     expect(state.pieceCount).toBe(3);
-    for (const p of pieces) expect(p.value).toBeCloseTo(2.1, 10);
+    for (const p of pieces) expect(p.value).toBeCloseTo(1.4, 10);
   });
 
   it('applies the shard value multiplier', () => {
     const state = emptyRun({ pulseDamage: 14, shardValueMult: 2 });
     placeCrystal(state, DENSE, FAR.x, FAR.y);
     const shatter = ofType(advance(state, 0.45, FAR), EventType.Shatter)[0];
-    expect(shatter.value).toBeCloseTo(12.6, 10);
+    expect(shatter.value).toBeCloseTo(8.4, 10);
   });
 
   it('banks a drop at once when the piece cap is reached', () => {
-    const state = emptyRun({ pulseDamage: 2 });
+    const state = emptyRun({ pulseDamage: 3 });
     for (let i = 0; i < MAX_PIECES; i++) addPiece(state, 40, 700, 0);
     placeCrystal(state, COMMON, CURSOR.x, CURSOR.y);
     advance(state, 0.45, CURSOR);
@@ -298,7 +299,7 @@ describe('volatile blasts and cascades', () => {
     expect(state.shattered).toBe(4);
     expect(state.combo).toBe(4);
     expect(state.crystals[tough].hp).toBe(11);
-    expect(state.crystals[untouched].hp).toBe(2);
+    expect(state.crystals[untouched].hp).toBe(3);
     expect(ofType(seen, EventType.Hit).some((h) => h.crit)).toBe(false);
   });
 
@@ -324,7 +325,7 @@ describe('volatile blasts and cascades', () => {
 
 describe('combo', () => {
   it('adds 1 per shatter and pays each drop at the multiplier it reaches', () => {
-    const state = emptyRun({ pulseDamage: 2 });
+    const state = emptyRun({ pulseDamage: 3 });
     placeCrystal(state, COMMON, FAR.x - 20, FAR.y);
     placeCrystal(state, COMMON, FAR.x + 20, FAR.y);
     const shatters = ofType(advance(state, 0.45, FAR), EventType.Shatter);
@@ -337,7 +338,7 @@ describe('combo', () => {
   });
 
   it('resets after 1.5 s without a shatter and keeps the best', () => {
-    const state = emptyRun({ pulseDamage: 2 });
+    const state = emptyRun({ pulseDamage: 3 });
     placeCrystal(state, COMMON, CURSOR.x, CURSOR.y);
     advance(state, 0.45, CURSOR);
     expect(state.combo).toBe(1);
@@ -349,7 +350,7 @@ describe('combo', () => {
   });
 
   it('is kept alive by a shatter inside the window', () => {
-    const state = emptyRun({ pulseDamage: 2 });
+    const state = emptyRun({ pulseDamage: 3 });
     placeCrystal(state, COMMON, CURSOR.x, CURSOR.y);
     advance(state, 0.45, CURSOR);
     advance(state, 1.0, CURSOR);
@@ -374,7 +375,7 @@ describe('combo', () => {
   });
 
   it('reports each multiple of 10', () => {
-    const state = emptyRun({ pulseDamage: 2 });
+    const state = emptyRun({ pulseDamage: 3 });
     for (let i = 0; i < 21; i++) {
       placeCrystal(state, COMMON, CURSOR.x + (i % 7) * 10 - 30, CURSOR.y + Math.floor(i / 7) * 10);
     }
@@ -385,7 +386,7 @@ describe('combo', () => {
 
 describe('shard pieces and the magnet', () => {
   it('scatters a piece for 0.25 s before it can be collected', () => {
-    const state = emptyRun({ pulseDamage: 2 });
+    const state = emptyRun({ pulseDamage: 3 });
     placeCrystal(state, COMMON, CURSOR.x, CURSOR.y);
     advance(state, 0.45, CURSOR);
     expect(state.shattered).toBe(1);
@@ -448,7 +449,7 @@ describe('shard pieces and the magnet', () => {
   });
 
   it('collects the drop of a crystal shattered under the cursor', () => {
-    const state = emptyRun({ pulseDamage: 2 });
+    const state = emptyRun({ pulseDamage: 3 });
     placeCrystal(state, COMMON, CURSOR.x, CURSOR.y);
     advance(state, 2, CURSOR);
     expect(state.shards).toBeCloseTo(1.05, 10);

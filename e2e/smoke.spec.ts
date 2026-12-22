@@ -74,7 +74,7 @@ test('boots, plays 10 seconds with a scripted pointer and earns shards', async (
   await startRun(page, 1);
 
   const start = await getState(page);
-  expect(start.crystals).toBe(14);
+  expect(start.crystals).toBe(12);
   expect(start.timeLeft).toBeGreaterThan(44);
 
   // The pointer script: sit on the nearest crystal until it shatters, then move on.
@@ -126,7 +126,7 @@ test('a late-game run stays inside the particle and damage-number caps', async (
   }, levels);
   await waitForScene(page, 'Run');
   const start = await getState(page);
-  expect(start.crystals).toBe(54);
+  expect(start.crystals).toBe(52);
 
   // Chase the nearest crystal for 6 seconds of game time and watch the SPEC 13 caps.
   let target: Point = { x: 640, y: 400 };

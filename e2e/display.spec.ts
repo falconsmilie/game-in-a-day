@@ -84,7 +84,7 @@ test.describe('in a 1920x1080 window', () => {
     await clickGame(page, 640, 300);
     await waitForScene(page, 'Run');
     const start = await getState(page);
-    expect(start.crystals).toBe(14);
+    expect(start.crystals).toBe(12);
     // Crystals are still placed on the 1280x720 playfield, not on the canvas pixels.
     for (const c of start.field) {
       expect(c.x).toBeLessThanOrEqual(1280);

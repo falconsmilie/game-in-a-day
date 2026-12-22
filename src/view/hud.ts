@@ -1,12 +1,14 @@
 import Phaser from 'phaser';
 import { balance } from '../rules/balance';
 import { formatNumber } from '../rules/format';
-import { comboMultiplier, type RunState } from '../rules/run';
+import { comboMultiplier, coreProgress, type RunState } from '../rules/run';
 import { css, fonts, palette } from './palette';
 import { TEX } from './textures';
 
 const BAR_HEIGHT = 6;
 const COMBO_WINDOW_WIDTH = 120;
+const CORE_BAR_WIDTH = 600;
+const CORE_BAR_HEIGHT = 10;
 
 /** The HUD strip: shards on the left, combo in the centre, the timer bar along the bottom. */
 export class Hud {
@@ -22,11 +24,15 @@ export class Hud {
   private readonly timerBar: Phaser.GameObjects.Rectangle;
   private readonly mutedLabel: Phaser.GameObjects.Text;
   private readonly overtimeLabel: Phaser.GameObjects.Text;
+  private readonly coreTrack: Phaser.GameObjects.Rectangle;
+  private readonly coreBar: Phaser.GameObjects.Rectangle;
+  private readonly coreLabel: Phaser.GameObjects.Text;
 
   // Text is redrawn only when the shown value changes; a redraw uploads a texture.
   private shownShards = -1;
   private shownCombo = -1;
   private shownWarning = false;
+  private shownCorePercent = -1;
   private pop = 0;
   /** 1 right after Overtime adds time, falling to 0. */
   private overtime = 0;
@@ -101,7 +107,32 @@ export class Hud {
       .setOrigin(1, 0.5)
       .setAlpha(0);
 
+    // The Core HP bar sits just under the strip, and only shows in a run with a Core.
+    const coreLeft = (width - CORE_BAR_WIDTH) / 2;
+    const coreY = hudHeight + 14;
+    this.coreTrack = scene.add
+      .rectangle(coreLeft, coreY, CORE_BAR_WIDTH, CORE_BAR_HEIGHT, 0x000000, 0.6)
+      .setOrigin(0, 0.5)
+      .setStrokeStyle(1, palette.uiText, 0.5)
+      .setVisible(false);
+    this.coreBar = scene.add
+      .rectangle(coreLeft, coreY, CORE_BAR_WIDTH, CORE_BAR_HEIGHT, palette.uiText, 1)
+      .setOrigin(0, 0.5)
+      .setVisible(false);
+    this.coreLabel = scene.add
+      .text(coreLeft - 12, coreY, 'CORE 100%', {
+        fontFamily: fonts.heading,
+        fontSize: 16,
+        fontStyle: 'bold',
+        color: css(palette.uiText),
+      })
+      .setOrigin(1, 0.5)
+      .setVisible(false);
+
     layer.add([
+      this.coreTrack,
+      this.coreBar,
+      this.coreLabel,
       strip,
       this.mutedLabel,
       this.overtimeLabel,
@@ -147,9 +178,11 @@ export class Hud {
       this.comboLabel.setText(`COMBO ${state.combo}`);
     }
     const active = state.combo > 0;
-    // Grows with the combo until the multiplier cap, then holds.
-    const growth = Math.min(state.combo * balance.combo.step, state.stats.comboMaxMult - 1);
-    this.comboText.setScale(1 + 0.45 * growth).setAlpha(active ? 1 : 0.35);
+    // Grows with the combo until the multiplier cap, then holds. Momentum raises the cap,
+    // so the size follows the share of the way there and tops out the same at any level.
+    const span = state.stats.comboMaxMult - 1;
+    const share = span > 0 ? Math.min((state.combo * balance.combo.step) / span, 1) : 0;
+    this.comboText.setScale(1 + 0.45 * share).setAlpha(active ? 1 : 0.35);
     this.comboLabel.setAlpha(active ? 0.8 : 0.35);
     this.comboWindow
       .setVisible(active)
@@ -157,6 +190,20 @@ export class Hud {
 
     // Overtime can push the time left past the run length; the bar just stays full.
     this.timerBar.setScale(Phaser.Math.Clamp(state.timeLeft / state.stats.runSeconds, 0, 1), 1);
+    if (state.coreSlot >= 0) {
+      const left = 1 - coreProgress(state);
+      // Rounded up, so the label only reads 0% once the Core has broken.
+      const percent = Math.ceil(left * 100);
+      this.coreBar.setScale(left, 1);
+      if (percent !== this.shownCorePercent) {
+        this.shownCorePercent = percent;
+        this.coreLabel.setText(`CORE ${percent}%`);
+        this.coreTrack.setVisible(true);
+        this.coreBar.setVisible(true);
+        this.coreLabel.setVisible(true);
+      }
+    }
+
     if (this.overtime > 0) {
       this.overtime = Math.max(0, this.overtime - dt);
       this.overtimeLabel.setAlpha(this.overtime);

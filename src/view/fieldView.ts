@@ -3,7 +3,7 @@ import { balance } from '../rules/balance';
 import { CRYSTAL_KINDS } from '../rules/crystals';
 import { MAX_CRYSTALS, MAX_PIECES, type RunState } from '../rules/run';
 import { palette } from './palette';
-import { CRYSTAL_VARIANTS, crystalTexture, TEX } from './textures';
+import { CORE_CRACKS, CRYSTAL_VARIANTS, crystalTexture, TEX } from './textures';
 
 const RING_POOL = 16;
 /** Lines for Chain Lightning arcs and drone shots. */
@@ -11,6 +11,11 @@ const BOLT_POOL = 12;
 const MAX_DRONES = 8;
 /** Radians per second the drones circle the cursor at. */
 const DRONE_SPIN = 2.4;
+/** The Core shows one more crack below each of these shares of its HP. */
+const CRACK_BELOW = [0.75, 0.5, 0.25];
+const CORE_BREAK_PARTICLES = 200;
+/** Particles of the Core explosion play slowed, as the stand-in for slow motion. */
+const CORE_BREAK_TIME_SCALE = 0.35;
 /** Rings are drawn once at this radius and scaled, so no geometry is rebuilt per frame. */
 const RING_BASE_RADIUS = 100;
 const GLOW_TEXTURE_SIZE = 128;
@@ -25,6 +30,7 @@ const MAX_PARTICLES = 600;
 const DEPTH = {
   glow: 0,
   crystal: 1,
+  crack: 1.5,
   piece: 2,
   spark: 3,
   ring: 4,
@@ -58,6 +64,7 @@ export class FieldView {
   private nextBolt = 0;
 
   private readonly drones: Phaser.GameObjects.Arc[] = [];
+  private readonly cracks: Phaser.GameObjects.Image[] = [];
 
   /** Low quality halves particle counts (SPEC section 13). The Run scene sets this. */
   lowQuality = false;
@@ -116,6 +123,9 @@ export class FieldView {
           .setVisible(false),
       );
     }
+    for (const key of CORE_CRACKS) {
+      this.cracks.push(scene.add.image(0, 0, key).setDepth(DEPTH.crack).setVisible(false));
+    }
     for (let i = 0; i < MAX_DRONES; i++) {
       this.drones.push(
         scene.add
@@ -159,6 +169,7 @@ export class FieldView {
     layer.add(this.rings);
     layer.add(this.bolts);
     layer.add(this.drones);
+    layer.add(this.cracks);
     layer.add([this.sparks, this.cursorRing, this.cursorDot, this.dim]);
   }
 
@@ -196,6 +207,14 @@ export class FieldView {
     this.sparks.setParticleTint(color);
     const count = Phaser.Math.Between(feel.shatterParticlesMin, feel.shatterParticlesMax);
     this.sparks.explode(this.lowQuality ? Math.ceil(count / 2) : count, x, y);
+  }
+
+  /** The Core broke: its cracks go and a large, slowed burst takes its place. */
+  coreBreak(x: number, y: number, color: number): void {
+    for (const crack of this.cracks) crack.setVisible(false);
+    this.sparks.setParticleTint(color);
+    this.sparks.timeScale = CORE_BREAK_TIME_SCALE;
+    this.sparks.explode(this.lowQuality ? CORE_BREAK_PARTICLES / 2 : CORE_BREAK_PARTICLES, x, y);
   }
 
   /** Shows every crystal already on the field, for the start of a run. */
@@ -274,6 +293,7 @@ export class FieldView {
       return;
     }
     this.updateCrystals(state, dt);
+    this.updateCracks(state);
     this.updatePieces(state);
     const radius = state.stats.pulseRadius;
     if (radius !== this.cursorRadius) {
@@ -300,6 +320,20 @@ export class FieldView {
       drone
         .setPosition(cursorX + Math.cos(angle) * orbit, cursorY + Math.sin(angle) * orbit)
         .setVisible(true);
+    }
+  }
+
+  private updateCracks(state: RunState): void {
+    const slot = state.coreSlot;
+    const core = slot >= 0 ? state.crystals[slot] : null;
+    for (let i = 0; i < this.cracks.length; i++) {
+      const crack = this.cracks[i];
+      const show = core?.active === true && core.hp <= core.maxHp * CRACK_BELOW[i];
+      if (show !== crack.visible) crack.setVisible(show);
+      if (show && core) {
+        const body = this.bodies[slot];
+        crack.setPosition(core.x, core.y).setRotation(body.rotation).setScale(body.scaleX);
+      }
     }
   }
 

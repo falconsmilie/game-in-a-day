@@ -115,6 +115,20 @@ export const CRYSTAL_KINDS: readonly CrystalKind[] = [
     lifetime: 0,
     deepLevel: 3,
   },
+  {
+    // Never spawned by weight: Core Breaker puts one at the centre of every run.
+    id: 'core',
+    name: 'Core',
+    hp: 75000,
+    shards: 0,
+    weight: 0,
+    radius: 110,
+    color: 0xc8f6ff,
+    blastDamageMult: 0,
+    blastRadius: 0,
+    lifetime: 0,
+    deepLevel: 0,
+  },
 ];
 
 /** Index of a kind by id, or -1. */

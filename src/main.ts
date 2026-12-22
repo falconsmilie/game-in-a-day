@@ -6,6 +6,7 @@ import { ResultsScene } from './scenes/Results';
 import { RunScene } from './scenes/Run';
 import { TitleScene } from './scenes/Title';
 import { TreeScene } from './scenes/Tree';
+import { WinScene } from './scenes/Win';
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -19,7 +20,7 @@ const game = new Phaser.Game({
     height: 720,
   },
   // Later scenes draw on top, so the overlays come after the scenes they cover.
-  scene: [BootScene, TitleScene, RunScene, ResultsScene, TreeScene, PauseScene],
+  scene: [BootScene, TitleScene, RunScene, ResultsScene, TreeScene, WinScene, PauseScene],
 });
 
 // The debug hook is always on in dev, and in a production build only with ?debug=1.

@@ -108,7 +108,7 @@ _Agent fills this in, then stops._
 - [x] Every upgrade effect in `run.ts`: crit, Chain Lightning, Shockwave, Volatile Seeds, Giant Pulse, Gilded crystals and Overtime, Drones, Deep Veins kinds, Shard Value and Rich Veins, Momentum, Extra Time, Dense Field, Magnet. One unit test per effect.
 - [x] Tree scene per SPEC section 5: layout from data, four node states, tooltips, buy, hold to repeat, "Go again".
 - [x] Title scene, the Results to Tree to Run flow, and the pause overlay with settings.
-- [ ] The Core per SPEC section 6, and the Win scene with "New game" and "Keep playing".
+- [x] The Core per SPEC section 6, and the Win scene with "New game" and "Keep playing".
 - [ ] `tools/sim.ts`: a bot that steers toward the densest cluster, a greedy buyer, a table of shards and purchases per run, runs to win, and `--assert` for the targets in SPEC section 10. Include weak and strong bot settings.
 - [ ] Remaining debug hook calls (`grant`, `setLevel`).
 - [ ] Smoke tests: buy an upgrade and see the stat change; the save survives a reload; a forced Core break reaches the Win screen.
@@ -266,6 +266,10 @@ Never cut: the feel list for hit, shatter and collect; saving; the Core and the 
 | 2026-12-22 | M2: the tooltip sits beside the hovered node on the side with more room, so it can cover neighbouring nodes while it shows | There is no free area on the Tree screen large enough for a fixed panel. Milestone 3 lays the screen out |
 | 2026-12-22 | M2: Low quality already halves shatter particles and skips the Shockwave ring; bloom does not exist yet. Screen shake Off stops both shakes | The settings are on the pause overlay now, so they should do something. The rest of Quality is Milestone 3 and 4 |
 | 2026-12-22 | M2: play seconds count real time in the Run scene (including its Results overlay) and on the Tree screen, not while paused or on the Title screen | This is the "time to win" shown on the Win screen |
+| 2026-12-22 | M2: "other crystals do not spawn within 150 px" of the Core is measured from the Core's centre to the other crystal's edge (SPEC 6 updated). The Core does not count toward the field cap | The Core's radius is 110 px, so this leaves a 40 px ring clear around it. A Core that used a field slot would cost the player a crystal |
+| 2026-12-22 | M2: a Core break ends the run inside the same `step` (a `CoreBreak` event, then the usual 50% sweep of loose pieces). The Core drops nothing and is not part of the combo or the shatter count. The 1.5 s of slow motion is view only: a white flash and a slowed burst of 200 particles, then the Win screen, with no Results screen in between (SPEC 6 updated) | The rules stay one deterministic step function with no "ending" state; the full Core-break feedback is a Milestone 3 feel-list row |
+| 2026-12-22 | M2: on the Win screen, Space or Enter is "Keep playing" (back to the Tree). "New game" asks for a second click, then wipes the save and returns to the Title screen | The primary key should be the choice that cannot lose anything |
+| 2026-12-22 | M2: the Core's colour is `#c8f6ff`; it uses three crack overlays, one more below 75%, 50% and 25% HP | SPEC 7 gives no Core colour. A pale version of the accent reads as "the special one" next to the white Prism |
 
 ## Questions for Shane
 

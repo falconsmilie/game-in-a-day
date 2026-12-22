@@ -11,6 +11,7 @@ export const MAX_PIECES = 400;
 export const MAX_EVENTS = 1024;
 const MIN_PULSE_INTERVAL = 0.02;
 const GILDED = kindIndex('gilded');
+const CORE = kindIndex('core');
 
 export interface Crystal {
   active: boolean;
@@ -75,6 +76,8 @@ export const EventType = {
   Expire: 12,
   /** A Gilded shatter added time to the run. x, y, value = seconds added. */
   Overtime: 13,
+  /** The Core broke. The run ends in the same step. slot, kind, x, y. */
+  CoreBreak: 14,
 } as const;
 
 export type EventType = (typeof EventType)[keyof typeof EventType];
@@ -135,7 +138,11 @@ export interface RunState {
   firstShatterAt: number;
 
   crystals: Crystal[];
+  /** Every live crystal, the Core included. */
   crystalCount: number;
+  /** Slot of the Core, or -1 in a run without one. */
+  coreSlot: number;
+  coreBroken: boolean;
   nextCrystalId: number;
 
   pieces: Piece[];
@@ -206,6 +213,8 @@ export function createRun(seed: number, stats: RunStats = baseStats()): RunState
     firstShatterAt: -1,
     crystals,
     crystalCount: 0,
+    coreSlot: -1,
+    coreBroken: false,
     nextCrystalId: 1,
     pieces,
     pieceCount: 0,
@@ -217,9 +226,20 @@ export function createRun(seed: number, stats: RunStats = baseStats()): RunState
     eventSink: blankEvent(),
   };
 
+  // The Core goes in first, so the fill keeps its distance from it.
+  if (stats.hasCore && CORE >= 0) {
+    const field = balance.field;
+    state.coreSlot = placeCrystal(
+      state,
+      CORE,
+      field.width / 2,
+      (field.hudHeight + field.height) / 2,
+    );
+  }
+
   // A crowded field can reject a position, so allow a few passes to reach the cap.
   const cap = fieldCap(state);
-  for (let i = 0; i < cap * 4 && state.crystalCount < cap; i++) trySpawn(state);
+  for (let i = 0; i < cap * 4 && fieldCount(state) < cap; i++) trySpawn(state);
   // The initial fill is not part of any step.
   state.events.count = 0;
   return state;
@@ -227,6 +247,20 @@ export function createRun(seed: number, stats: RunStats = baseStats()): RunState
 
 function fieldCap(state: RunState): number {
   return Math.min(Math.floor(state.stats.fieldCap), MAX_CRYSTALS);
+}
+
+/** Crystals that count toward the field cap: every live one except the Core. */
+export function fieldCount(state: RunState): number {
+  const coreAlive = state.coreSlot >= 0 && !state.coreBroken;
+  return state.crystalCount - (coreAlive ? 1 : 0);
+}
+
+/** How much of the Core's HP this run has removed, from 0 to 1. 0 in a run with no Core. */
+export function coreProgress(state: RunState): number {
+  if (state.coreSlot < 0) return 0;
+  if (state.coreBroken) return 1;
+  const core = state.crystals[state.coreSlot];
+  return Math.min(1, Math.max(0, 1 - core.hp / core.maxHp));
 }
 
 /** Combo multiplier applied to drops: 1 + step x combo, capped. */
@@ -250,6 +284,7 @@ export function clearField(state: RunState): void {
   for (let i = 0; i < MAX_CRYSTALS; i++) state.crystals[i].active = false;
   for (let i = 0; i < MAX_PIECES; i++) state.pieces[i].active = false;
   state.crystalCount = 0;
+  state.coreSlot = -1;
   state.pieceCount = 0;
 }
 
@@ -323,7 +358,9 @@ function isClear(state: RunState, x: number, y: number, radius: number): boolean
     if (!c.active) continue;
     const dx = c.x - x;
     const dy = c.y - y;
-    const gap = c.radius + radius + spacing;
+    let gap = c.radius + radius + spacing;
+    // Nothing spawns with any part of it inside the Core's clearance.
+    if (c.kind === CORE) gap = Math.max(gap, balance.core.clearance + radius);
     if (dx * dx + dy * dy < gap * gap) return false;
   }
   return true;
@@ -357,13 +394,14 @@ function trySpawn(state: RunState): boolean {
 
 function updateSpawning(state: RunState, dt: number): void {
   const cap = fieldCap(state);
-  if (state.crystalCount >= cap) return;
+  const count = fieldCount(state);
+  if (count >= cap) return;
   const spawn = balance.spawn;
-  const low = state.crystalCount < cap * spawn.lowFieldFraction;
+  const low = count < cap * spawn.lowFieldFraction;
   state.spawnTimer += state.stats.spawnRate * (low ? spawn.lowFieldRateMult : 1) * dt;
   while (state.spawnTimer >= 1) {
     state.spawnTimer -= 1;
-    if (state.crystalCount < cap) trySpawn(state);
+    if (fieldCount(state) < cap) trySpawn(state);
   }
 }
 
@@ -494,6 +532,12 @@ function shatter(state: RunState, slot: number): void {
   const def = CRYSTAL_KINDS[c.kind];
   c.active = false;
   state.crystalCount--;
+  if (c.kind === CORE) {
+    // The Core is the goal, not a crystal to farm: no drop, no combo, and the run is over.
+    state.coreBroken = true;
+    emit(state, EventType.CoreBreak, slot, c.kind, c.x, c.y, 0, 0, false);
+    return;
+  }
   state.shattered++;
   if (state.firstShatterAt < 0) state.firstShatterAt = state.elapsed;
 
@@ -540,7 +584,8 @@ function areaDamage(state: RunState, x: number, y: number, radius: number, damag
   const crystals = state.crystals;
   for (let other = 0; other < MAX_CRYSTALS; other++) {
     const o = crystals[other];
-    if (!o.active || o.hp <= 0) continue;
+    // Only pulses, arcs and drones can hurt the Core.
+    if (!o.active || o.hp <= 0 || o.kind === CORE) continue;
     const dx = o.x - x;
     const dy = o.y - y;
     const reach = radius + o.radius;
@@ -633,7 +678,10 @@ function updatePieces(state: RunState, dt: number): void {
   }
 }
 
-/** Time-up: every loose piece is swept up at a reduced share and the run is over. */
+/**
+ * Time-up, or the Core broke: every loose piece is swept up at a reduced share and the
+ * run is over.
+ */
 function finishRun(state: RunState): void {
   const pieces = state.pieces;
   const share = balance.run.sweepShare;
@@ -649,7 +697,8 @@ function finishRun(state: RunState): void {
   state.pieceCount = 0;
   state.shards += swept;
   state.sweptShards = swept;
-  state.timeLeft = 0;
+  // A broken Core stops the clock where it was; the time left is part of the result.
+  if (!state.coreBroken) state.timeLeft = 0;
   state.ended = true;
   emit(state, EventType.TimeUp, -1, -1, state.cursorX, state.cursorY, swept, count, false);
 }
@@ -713,6 +762,6 @@ export function step(state: RunState, dtSeconds: number, input: RunInput): RunEv
 
   updatePieces(state, dt);
 
-  if (state.timeLeft <= 0) finishRun(state);
+  if (state.timeLeft <= 0 || state.coreBroken) finishRun(state);
   return events;
 }

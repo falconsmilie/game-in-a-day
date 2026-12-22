@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CRYSTAL_KINDS } from '../rules/crystals';
+import { CRYSTAL_KINDS, kindIndex } from '../rules/crystals';
 import { createRng, nextRange, type Rng } from '../rules/rng';
 import { palette } from './palette';
 
@@ -15,6 +15,11 @@ export const TEX = {
   shard: 'shard',
   spark: 'spark',
 } as const;
+
+/** Crack overlays for the Core, one more at each HP threshold (SPEC section 6). */
+export const CORE_CRACKS = ['core-crack-1', 'core-crack-2', 'core-crack-3'] as const;
+const CRACK_LINES = 3;
+const CRACK_SEGMENTS = 6;
 
 export function crystalTexture(kind: number, variant: number): string {
   return `crystal-${CRYSTAL_KINDS[kind].id}-${variant}`;
@@ -123,10 +128,38 @@ function drawSpark(scene: Phaser.Scene): void {
   g.destroy();
 }
 
+/** Jagged dark lines from near the centre of the Core to near its rim. */
+function drawCoreCracks(scene: Phaser.Scene): void {
+  const core = CRYSTAL_KINDS[kindIndex('core')];
+  if (!core) return;
+  const size = Math.ceil(core.radius * 2);
+  const centre = size / 2;
+  const rng = createRng(75000);
+  for (const key of CORE_CRACKS) {
+    const g = scene.make.graphics();
+    g.lineStyle(3, palette.background, 0.85);
+    for (let line = 0; line < CRACK_LINES; line++) {
+      const angle = nextRange(rng, 0, Phaser.Math.TAU);
+      const points: Phaser.Math.Vector2[] = [];
+      for (let i = 0; i <= CRACK_SEGMENTS; i++) {
+        const along = core.radius * (0.1 + (0.75 * i) / CRACK_SEGMENTS);
+        const bend = angle + nextRange(rng, -0.22, 0.22);
+        points.push(
+          new Phaser.Math.Vector2(centre + Math.cos(bend) * along, centre + Math.sin(bend) * along),
+        );
+      }
+      g.strokePoints(points, false);
+    }
+    g.generateTexture(key, size, size);
+    g.destroy();
+  }
+}
+
 /** Draws every texture the game uses. Called once, from the Boot scene. */
 export function generateTextures(scene: Phaser.Scene): void {
   drawCrystals(scene);
   drawGlow(scene);
   drawShard(scene);
   drawSpark(scene);
+  drawCoreCracks(scene);
 }

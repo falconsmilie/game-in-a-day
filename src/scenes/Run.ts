@@ -23,6 +23,9 @@ import { palette } from '../view/palette';
 const MAX_DT = 1 / 30;
 /** Shortest pause between time-up and the Results overlay, even with nothing to sweep. */
 const MIN_END_SECONDS = 0.35;
+/** How long the Core explosion plays before the Win screen (SPEC section 6). */
+const CORE_BREAK_SECONDS = 1.5;
+const CORE_BREAK_SHAKE = 14;
 /** Chain Lightning arcs and drone shots stay on screen this long (SPEC section 8). */
 const BOLT_SECONDS = 0.08;
 
@@ -167,7 +170,13 @@ export class RunScene extends Phaser.Scene {
 
     if (this.summary && !this.resultsShown) {
       this.endClock += frame;
-      if (this.field.sweepProgress >= 1 && this.endClock >= MIN_END_SECONDS) {
+      if (this.summary.coreBroken) {
+        // A win skips Results: the explosion plays out, then the Win screen takes over.
+        if (this.endClock >= CORE_BREAK_SECONDS) {
+          this.resultsShown = true;
+          this.scene.start('Win');
+        }
+      } else if (this.field.sweepProgress >= 1 && this.endClock >= MIN_END_SECONDS) {
         this.resultsShown = true;
         this.scene.launch('Results', this.summary);
       }
@@ -226,6 +235,13 @@ export class RunScene extends Phaser.Scene {
           break;
         case EventType.Overtime:
           this.hud.showOvertime();
+          break;
+        case EventType.CoreBreak:
+          this.field.hideCrystal(e.slot);
+          this.field.coreBreak(e.x, e.y, CRYSTAL_KINDS[e.kind].color);
+          this.cameras.main.flash(500, 255, 255, 255);
+          shakePx = Math.max(shakePx, CORE_BREAK_SHAKE);
+          playSound('shatter');
           break;
         case EventType.Collect:
           this.hud.popShards();

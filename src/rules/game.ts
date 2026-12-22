@@ -1,4 +1,4 @@
-import type { RunState } from './run';
+import { coreProgress, type RunState } from './run';
 import { type Levels, UPGRADE_IDS, zeroLevels } from './upgrades';
 
 export type Quality = 'high' | 'low';
@@ -84,6 +84,8 @@ export interface RunSummary {
   bestCombo: number;
   /** This run beat the best earlier run. Never set on the first run. */
   newBest: boolean;
+  /** The Core broke in this run: the game is won. */
+  coreBroken: boolean;
 }
 
 /**
@@ -100,6 +102,15 @@ export function bankRun(game: GameState, run: RunState): RunSummary {
   stats.totalShards += shards;
   if (shards > stats.bestRun) stats.bestRun = shards;
   if (run.bestCombo > stats.bestCombo) stats.bestCombo = run.bestCombo;
+  const corePercent = coreProgress(run) * 100;
+  if (corePercent > stats.coreBestPercent) stats.coreBestPercent = corePercent;
+  if (run.coreBroken) stats.won = true;
 
-  return { shards, shattered: run.shattered, bestCombo: run.bestCombo, newBest };
+  return {
+    shards,
+    shattered: run.shattered,
+    bestCombo: run.bestCombo,
+    newBest,
+    coreBroken: run.coreBroken,
+  };
 }

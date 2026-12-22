@@ -179,12 +179,12 @@ Totals: 20 upgrades with 111 levels, plus the capstone.
 
 ## 6. The Core
 
-- Once Core Breaker is owned, the Core sits at the centre of the playfield from the start of every run. Other crystals do not spawn within 150 px of it.
+- Once Core Breaker is owned, the Core sits at the centre of the playfield from the start of every run. Other crystals do not spawn within 150 px of it, measured from the Core's centre to the other crystal's edge. The Core does not count toward the field cap.
 - Pulses, arcs and drones damage it. Volatile blasts and Shockwave do not.
 - Its HP resets every run. The best attempt (percent of HP removed) is saved and shown on the Tree screen.
 - A Core HP bar sits under the HUD strip. The Core shows cracks at 75%, 50% and 25%.
 - Other crystals keep spawning and paying out, so a failed attempt still earns shards.
-- When the Core breaks: a large explosion, 1.5 s of slow motion, then the Win screen.
+- When the Core breaks: a large explosion, 1.5 s of slow motion, then the Win screen. The run ends in the same step: the Core drops nothing and is not part of the combo, loose pieces are swept at the usual 50%, and there is no Results screen. The slow motion is view only.
 
 ## 7. Look
 

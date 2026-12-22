@@ -186,7 +186,13 @@ describe('banking a run', () => {
   it('floors the run total into the bank and updates the stats', () => {
     const game = newGame();
     const summary = bankRun(game, finishedRun(41.9, 12, 30));
-    expect(summary).toEqual({ shards: 41, shattered: 30, bestCombo: 12, newBest: false });
+    expect(summary).toEqual({
+      shards: 41,
+      shattered: 30,
+      bestCombo: 12,
+      newBest: false,
+      coreBroken: false,
+    });
     expect(game.bank).toBe(41);
     expect(game.stats).toMatchObject({ runs: 1, totalShards: 41, bestRun: 41, bestCombo: 12 });
   });

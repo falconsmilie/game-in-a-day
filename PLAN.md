@@ -109,7 +109,7 @@ _Agent fills this in, then stops._
 - [x] Tree scene per SPEC section 5: layout from data, four node states, tooltips, buy, hold to repeat, "Go again".
 - [x] Title scene, the Results to Tree to Run flow, and the pause overlay with settings.
 - [x] The Core per SPEC section 6, and the Win scene with "New game" and "Keep playing".
-- [ ] `tools/sim.ts`: a bot that steers toward the densest cluster, a greedy buyer, a table of shards and purchases per run, runs to win, and `--assert` for the targets in SPEC section 10. Include weak and strong bot settings.
+- [x] `tools/sim.ts`: a bot that steers toward the densest cluster, a greedy buyer, a table of shards and purchases per run, runs to win, and `--assert` for the targets in SPEC section 10. Include weak and strong bot settings.
 - [ ] Remaining debug hook calls (`grant`, `setLevel`).
 - [ ] Smoke tests: buy an upgrade and see the stat change; the save survives a reload; a forced Core break reaches the Win screen.
 
@@ -270,6 +270,11 @@ Never cut: the feel list for hit, shatter and collect; saving; the Core and the 
 | 2026-12-22 | M2: a Core break ends the run inside the same `step` (a `CoreBreak` event, then the usual 50% sweep of loose pieces). The Core drops nothing and is not part of the combo or the shatter count. The 1.5 s of slow motion is view only: a white flash and a slowed burst of 200 particles, then the Win screen, with no Results screen in between (SPEC 6 updated) | The rules stay one deterministic step function with no "ending" state; the full Core-break feedback is a Milestone 3 feel-list row |
 | 2026-12-22 | M2: on the Win screen, Space or Enter is "Keep playing" (back to the Tree). "New game" asks for a second click, then wipes the save and returns to the Title screen | The primary key should be the choice that cannot lose anything |
 | 2026-12-22 | M2: the Core's colour is `#c8f6ff`; it uses three crack overlays, one more below 75%, 50% and 25% HP | SPEC 7 gives no Core colour. A pale version of the accent reads as "the special one" next to the white Prism |
+| 2026-12-22 | M2: the simulation's buyer takes Core Breaker as soon as it is affordable, otherwise the cheapest affordable upgrade, until nothing is affordable | "Greedy" with one exception: a player who can afford the goal buys the goal. Without it the buyer would put Core Breaker off until everything cheaper was maxed |
+| 2026-12-22 | M2: the simulation's bot scores each spot (a crystal, a loose piece) by the shards it would earn there in the next 2.5 s, minus travel time, and goes to the best one. Weak, typical and strong differ in pointer speed (420, 800, 1,400 px/s), reaction time (0.7, 0.35, 0.12 s), how far they look (320, 520 px, whole field) and aim error (45, 18, 0 px). These are guesses, not measurements of people | "Steers toward the densest cluster" needs a definition of dense; shards per second is the one the player cares about. Gate B can correct the profiles against a real playthrough |
+| 2026-12-22 | M2: the bot goes for the Core (parks where the pulse touches it) only in a run where its estimate of pulse and drone damage over the run reaches the Core's HP; otherwise it farms | A player does not spend a run on a Core they cannot break. Arcs and stray pulses still chip the Core in farming runs, which is where the partial percentages come from |
+| 2026-12-22 | M2: simulation targets are judged on the median of 5 playthroughs per bot. "Upgrades affordable after the first run" is counted as purchases the buyer makes; "late-game shatter rate" is the mean of the last three runs before the Core attempt; "nothing affordable" is counted before buying | SPEC 10 names the targets but not how to measure them |
+| 2026-12-22 | M2: `npm run sim` reports every SPEC 10 target as ok or MISS and exits 0; `--assert` exits 1 on a miss. `verify` runs it without `--assert` until Milestone 4 | PLAN: `--assert` joins `verify` in Milestone 4, after tuning |
 
 ## Questions for Shane
 

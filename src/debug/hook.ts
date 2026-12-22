@@ -54,9 +54,11 @@ declare global {
 
 /** Installs `window.__plinkplinkboom` (SPEC section 12) for tests and tuning. */
 export function installDebugHook(phaser: Phaser.Game): void {
+  /** The Run scene while a run exists: running, or paused under the pause overlay. */
   const runScene = (): RunScene | null => {
     const scene = phaser.scene.getScene('Run') as RunScene | null;
-    return scene && phaser.scene.isActive('Run') ? scene : null;
+    const live = phaser.scene.isActive('Run') || phaser.scene.isPaused('Run');
+    return scene && live ? scene : null;
   };
 
   const topScene = (): string => {

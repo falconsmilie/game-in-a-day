@@ -111,7 +111,7 @@ _Agent fills this in, then stops._
 - [x] The Core per SPEC section 6, and the Win scene with "New game" and "Keep playing".
 - [x] `tools/sim.ts`: a bot that steers toward the densest cluster, a greedy buyer, a table of shards and purchases per run, runs to win, and `--assert` for the targets in SPEC section 10. Include weak and strong bot settings.
 - [x] Remaining debug hook calls (`grant`, `setLevel`).
-- [ ] Smoke tests: buy an upgrade and see the stat change; the save survives a reload; a forced Core break reaches the Win screen.
+- [x] Smoke tests: buy an upgrade and see the stat change; the save survives a reload; a forced Core break reaches the Win screen.
 
 ### Acceptance criteria
 

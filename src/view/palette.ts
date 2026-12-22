@@ -10,6 +10,8 @@ export const palette = {
   gold: 0xffd34d,
   panel: 0x161a36,
   locked: 0x59608a,
+  /** Text on a locked node: dimmer than live text, still readable on the background. */
+  lockedText: 0x9aa1c8,
 };
 
 /** One colour per Tree branch, taken from the crystal colours of SPEC section 7. */

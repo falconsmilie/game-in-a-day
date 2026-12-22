@@ -12,6 +12,9 @@ const game = new Phaser.Game({
   type: Phaser.AUTO,
   backgroundColor: '#0b0d1a',
   banner: false,
+  // Text sits on whole pixels. Half-pixel positions blur it, and the blur gets worse
+  // when the browser stretches the canvas to a larger window.
+  render: { roundPixels: true },
   scale: {
     parent: 'game',
     mode: Phaser.Scale.FIT,

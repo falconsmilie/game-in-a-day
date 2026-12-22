@@ -7,7 +7,7 @@ Four milestones, each on its own branch, each ending at a gate where Shane plays
 | # | Milestone | Branch | State |
 |---|---|---|---|
 | 1 | Scaffold and core toy | `m1-core-toy` | Accepted |
-| 2 | Meta loop and content | `m2-meta-content` | At gate |
+| 2 | Meta loop and content | `m2-meta-content` | Accepted |
 | 3 | Feel and look | `m3-feel-look` | Not started |
 | 4 | Balance, performance, ship | `m4-ship` | Not started |
 
@@ -143,6 +143,15 @@ _Agent fills this in, then stops._
   - `npm run dev`, then open http://localhost:5173. Or `npm run build`, `npx vite preview`, and open http://localhost:4173.
   - To skip ahead while playtesting, open the page with `?debug=1` (dev builds have the hook already) and type in the browser console: `__plinkplinkboom.grant(50000)` for shards, or `__plinkplinkboom.setLevel('deep', 3)` for a level. Both save.
   - Esc pauses. M mutes. Space or Enter is the primary action on every screen.
+- Gate B verdict, 2026-12-22: **accepted.** No tuning values came back. Two notes:
+  - "Does each run feel stronger than the last?" Yes, when upgrades are bought in between. Nothing to change.
+  - "Is the tree readable?" Barely: fuzzy, but clear enough to make out. Addressed on this branch:
+    - Cause, reproduced in screenshots: the game is drawn at 1280x720 and the browser stretches the canvas to fit the window. At 1280x720 the Tree is sharp; in a 1920x1080 window every pixel is stretched 1.5 times and the 12 px and 15 px labels go soft. Text placed on half pixels added a little blur of its own.
+    - Changed: node names 15 px to 18 px; costs and requirements 12 px to 15 px bold; node marks 20 px to 22 px; level pips 6x4 to 8x6; brighter text on locked and unaffordable nodes; a locked node's requirement on two short lines ("Needs / Pulse Power 3"), which also stops neighbouring labels running into each other; five nodes moved 10 px to make room (Magnet down, Momentum, Rich Veins, Deep Veins and Drones up); text now snaps to whole pixels (`roundPixels`), in every scene.
+    - Not changed: the stretch itself. The Tree is easier to read in a large window but still soft, and so is every other screen. Fixing that means drawing the game at more than 1280x720, which touches a rule in `AGENTS.md` and the performance budget, so it is under "Questions for Shane" below.
+    - I can only compare screenshots; whether it now reads well on your screen is yours to judge.
+  - `npm run verify` was run again afterwards and passes with the same results as below (the JavaScript is 1,605 kB, 432 kB gzipped). SPEC.md did not need a change: no rule or number in it moved.
+  - `origin/main` already contains this branch up to the gate report (`26fb805`). The commit with this fix is one commit after that, so the branch needs merging once more.
 - Simulation summary (runs to win for weak, typical and strong bots; any run with nothing affordable):
   - Runs to win, 5 playthroughs per bot, real rules: **weak 20, typical 16, strong 15**. Every seed of a bot won on the same run. All are inside the 12 to 24 window this milestone asks for, and inside the final SPEC 10 targets (typical 15 to 20, weak at most 24, strong at least 12).
   - No run with nothing affordable, for any bot, and no run spent saving for Core Breaker.
@@ -321,7 +330,12 @@ Never cut: the feel list for hit, shatter and collect; saving; the Core and the 
 | 2026-12-22 | M2: the bot goes for the Core (parks where the pulse touches it) only in a run where its estimate of pulse and drone damage over the run reaches the Core's HP; otherwise it farms | A player does not spend a run on a Core they cannot break. Arcs and stray pulses still chip the Core in farming runs, which is where the partial percentages come from |
 | 2026-12-22 | M2: simulation targets are judged on the median of 5 playthroughs per bot. "Upgrades affordable after the first run" is counted as purchases the buyer makes; "late-game shatter rate" is the mean of the last three runs before the Core attempt; "nothing affordable" is counted before buying | SPEC 10 names the targets but not how to measure them |
 | 2026-12-22 | M2: `npm run sim` reports every SPEC 10 target as ok or MISS and exits 0; `--assert` exits 1 on a miss. `verify` runs it without `--assert` until Milestone 4 | PLAN: `--assert` joins `verify` in Milestone 4, after tuning |
+| 2026-12-22 | Gate B feedback: the Tree's text is larger and brighter, locked requirements take two lines, five nodes moved 10 px, and `roundPixels` is on for the whole game. The 1280x720 render size is unchanged | Shane's note: the tree is readable but fuzzy. The blur comes from the browser stretching a 1280x720 canvas; bigger text survives that better. Drawing at a higher resolution is a larger change and is a question for Shane |
 
 ## Questions for Shane
 
-_None yet._
+1. **Should the game be drawn at more than 1280x720, so it stays sharp in a large window?** (Raised at Gate B, 2026-12-22. Best answered before Milestone 3 lays out and styles every screen.)
+   - Today the game is drawn at 1280x720 and the browser stretches it. Phaser 4 has no resolution setting; its guide says the way to look sharp is to make the game size itself larger than the size it is shown at.
+   - Option A, leave it. Nothing to build. Everything is soft in a window larger than 1280x720, text most of all.
+   - Option B, draw at the window's size (for example 1920x1080) with the cameras zoomed so game positions stay 1280x720. It touches: the `AGENTS.md` rule "Set `width: 1280` and `height: 720` explicitly, and position from `this.scale.width`"; every scene's layout; the generated textures and all text, which would be made at the larger size; and the pointer position handed to the rules. A 1920x1080 canvas has 2.25 times the pixels to fill, against the SPEC 13 budget of 60 fps at 1280x720 on integrated graphics. Low quality could keep 1280x720.
+   - My recommendation is B, tied to the Quality setting, as the first task of Milestone 3. That is an estimate: I have not built or measured it.

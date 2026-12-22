@@ -10,6 +10,7 @@ import {
   TREE_HUB,
   UPGRADES,
   type UpgradeDef,
+  type UpgradeId,
   upgradeDef,
 } from '../rules/upgrades';
 import { game, saveGame } from '../store';
@@ -24,7 +25,8 @@ const HOLD_REPEAT_SECONDS = 0.1;
 const TOP_STRIP = 80;
 const TOOLTIP_WIDTH = 310;
 const TOOLTIP_PAD = 12;
-const PIP_WIDTH = 6;
+const PIP_WIDTH = 8;
+const PIP_HEIGHT = 6;
 const PIP_GAP = 2;
 const GLOW_TEXTURE_SIZE = 128;
 
@@ -46,6 +48,15 @@ interface NodeView {
   pop: number;
   /** 1 right after a refused purchase, falling to 0. */
   shake: number;
+}
+
+/**
+ * What a locked node shows under its name, on two short lines so neighbours never collide:
+ * "Needs / Pulse Power 3", or "Needs Overcharge 1 / and Deep Veins 2".
+ */
+function lockedLabel(id: UpgradeId): string {
+  const needs = requirementText(id);
+  return needs.includes(' and ') ? `Needs ${needs.replace(' and ', '\nand ')}` : `Needs\n${needs}`;
 }
 
 /** The skill tree: spend shards, then go again. Layout comes from the upgrade table. */
@@ -130,7 +141,7 @@ export class TreeScene extends Phaser.Scene {
         color: css(palette.uiText),
       })
       .setOrigin(0, 0.5)
-      .setAlpha(0.55);
+      .setAlpha(0.7);
 
     this.createGoAgain();
     this.createTooltip();
@@ -176,7 +187,7 @@ export class TreeScene extends Phaser.Scene {
       this.drawPips(node, levels[def.id]);
 
       let sub = 'MAX';
-      if (state === 'locked') sub = `Needs ${requirementText(def.id).replace(' and ', '\nand ')}`;
+      if (state === 'locked') sub = lockedLabel(def.id);
       else if (state !== 'maxed') sub = formatNumber(cost(def.id, levels[def.id]));
       if (state !== node.state) {
         node.state = state;
@@ -241,24 +252,25 @@ export class TreeScene extends Phaser.Scene {
     const glyph = this.add
       .text(def.x, def.y, def.glyph, {
         fontFamily: fonts.heading,
-        fontSize: radius > NODE_RADIUS ? 26 : 20,
+        fontSize: radius > NODE_RADIUS ? 30 : 22,
         fontStyle: 'bold',
         color: css(palette.uiText),
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.label);
     const name = this.add
-      .text(def.x, def.y + radius + 22, def.name, {
+      .text(def.x, def.y + radius + 26, def.name, {
         fontFamily: fonts.heading,
-        fontSize: 15,
+        fontSize: 18,
         color: css(palette.uiText),
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.label);
     const sub = this.add
-      .text(def.x, def.y + radius + 32, '', {
+      .text(def.x, def.y + radius + 38, '', {
         fontFamily: fonts.numbers,
-        fontSize: 12,
+        fontSize: 15,
+        fontStyle: 'bold',
         align: 'center',
         color: css(palette.uiText),
       })
@@ -305,15 +317,15 @@ export class TreeScene extends Phaser.Scene {
     switch (state) {
       case 'locked':
         circle.setFillStyle(palette.background, 1).setStrokeStyle(2, palette.locked, 0.6);
-        glyph.setAlpha(0.3);
-        name.setAlpha(0.45);
-        sub.setColor(css(palette.locked)).setAlpha(1);
+        glyph.setAlpha(0.45);
+        name.setAlpha(0.65);
+        sub.setColor(css(palette.lockedText)).setAlpha(1);
         break;
       case 'available':
         circle.setFillStyle(palette.panel, 1).setStrokeStyle(2, color, 0.7);
-        glyph.setAlpha(0.75);
-        name.setAlpha(0.85);
-        sub.setColor(css(palette.uiText)).setAlpha(0.6);
+        glyph.setAlpha(0.9);
+        name.setAlpha(1);
+        sub.setColor(css(palette.uiText)).setAlpha(0.9);
         break;
       case 'affordable':
         circle.setFillStyle(palette.panel, 1).setStrokeStyle(4, color, 1);
@@ -324,7 +336,7 @@ export class TreeScene extends Phaser.Scene {
       case 'maxed':
         circle.setFillStyle(color, 0.35).setStrokeStyle(3, palette.gold, 1);
         glyph.setAlpha(1);
-        name.setAlpha(0.85);
+        name.setAlpha(1);
         sub.setColor(css(palette.gold)).setAlpha(1);
         break;
     }
@@ -350,8 +362,8 @@ export class TreeScene extends Phaser.Scene {
     const top = node.def.y + node.radius + 6;
     for (let i = 0; i < max; i++) {
       const lit = i < owned;
-      this.pips.fillStyle(lit ? node.color : palette.locked, lit ? 1 : 0.45);
-      this.pips.fillRect(left + i * (PIP_WIDTH + PIP_GAP), top, PIP_WIDTH, 4);
+      this.pips.fillStyle(lit ? node.color : palette.locked, lit ? 1 : 0.6);
+      this.pips.fillRect(left + i * (PIP_WIDTH + PIP_GAP), top, PIP_WIDTH, PIP_HEIGHT);
     }
   }
 
@@ -425,7 +437,7 @@ export class TreeScene extends Phaser.Scene {
       .setDepth(DEPTH.tooltip)
       .setVisible(false);
     this.tipTitle = line(22, palette.accent, true);
-    this.tipLevel = line(15, palette.uiText, false).setAlpha(0.7);
+    this.tipLevel = line(16, palette.uiText, false).setAlpha(0.8);
     this.tipNow = line(17, palette.uiText, false);
     this.tipNext = line(17, palette.shards, false);
     this.tipCost = line(17, palette.gold, true);

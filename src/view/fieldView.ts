@@ -11,8 +11,13 @@ const RING_BASE_RADIUS = 100;
 const GLOW_TEXTURE_SIZE = 128;
 const GLOW_SPREAD = 3.4;
 const SWEEP_SECONDS = 0.45;
+/** A hit crystal dips to SQUASH_SCALE and back over this long. */
+const SQUASH_SECONDS = 0.1;
+const SQUASH_SCALE = 0.9;
+/** Hard cap on live particles (SPEC section 13). */
+const MAX_PARTICLES = 600;
 
-const DEPTH = { glow: 0, crystal: 1, piece: 2, ring: 4, cursor: 5, dim: 6, sweep: 7 };
+const DEPTH = { glow: 0, crystal: 1, piece: 2, spark: 3, ring: 4, cursor: 5, dim: 6, sweep: 7 };
 
 /**
  * Draws the playfield from the run state. Every object is created once here and reused:
@@ -22,6 +27,10 @@ export class FieldView {
   private readonly glows: Phaser.GameObjects.Image[] = [];
   private readonly bodies: Phaser.GameObjects.Image[] = [];
   private readonly pieces: Phaser.GameObjects.Image[] = [];
+  /** Seconds of white flash and of squash left, per crystal slot. */
+  private readonly flash = new Float32Array(MAX_CRYSTALS);
+  private readonly squash = new Float32Array(MAX_CRYSTALS);
+  private readonly sparks: Phaser.GameObjects.Particles.ParticleEmitter;
 
   private readonly rings: Phaser.GameObjects.Arc[] = [];
   private readonly ringAge = new Float32Array(RING_POOL);
@@ -69,6 +78,19 @@ export class FieldView {
       );
     }
 
+    // One emitter for every shatter: it is re-tinted and fired as a burst each time.
+    this.sparks = scene.add
+      .particles(0, 0, TEX.spark, {
+        emitting: false,
+        speed: { min: 90, max: 300 },
+        lifespan: { min: 260, max: 520 },
+        scale: { start: 1, end: 0 },
+        rotate: { min: 0, max: 360 },
+        blendMode: Phaser.BlendModes.ADD,
+        maxAliveParticles: MAX_PARTICLES,
+      })
+      .setDepth(DEPTH.spark);
+
     this.cursorRing = scene.add
       .circle(0, 0, RING_BASE_RADIUS)
       .setStrokeStyle(2, palette.accent, 0.35)
@@ -87,7 +109,7 @@ export class FieldView {
     layer.add(this.bodies);
     layer.add(this.pieces);
     layer.add(this.rings);
-    layer.add([this.cursorRing, this.cursorDot, this.dim]);
+    layer.add([this.sparks, this.cursorRing, this.cursorDot, this.dim]);
   }
 
   /** Shows the crystal that now occupies `slot`. */
@@ -99,13 +121,34 @@ export class FieldView {
       // A stable, different angle per crystal so a field never looks stamped.
       .setRotation(id * 2.4)
       .setScale(0)
+      .clearTint()
       .setVisible(true);
+    this.flash[slot] = 0;
+    this.squash[slot] = 0;
     this.glows[slot].setPosition(x, y).setTint(def.color).setScale(0).setVisible(true);
   }
 
   hideCrystal(slot: number): void {
     this.bodies[slot].setVisible(false);
     this.glows[slot].setVisible(false);
+  }
+
+  /** A hit: the crystal flashes white and squashes. */
+  hitCrystal(slot: number): void {
+    this.bodies[slot].setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+    this.flash[slot] = balance.feel.hitFlashSeconds;
+    this.squash[slot] = SQUASH_SECONDS;
+  }
+
+  /** A burst of particles in a crystal's colour. */
+  burst(x: number, y: number, color: number): void {
+    const feel = balance.feel;
+    this.sparks.setParticleTint(color);
+    this.sparks.explode(
+      Phaser.Math.Between(feel.shatterParticlesMin, feel.shatterParticlesMax),
+      x,
+      y,
+    );
   }
 
   /** Shows every crystal already on the field, for the start of a run. */
@@ -167,7 +210,7 @@ export class FieldView {
       this.updateSweep(dt);
       return;
     }
-    this.updateCrystals(state);
+    this.updateCrystals(state, dt);
     this.updatePieces(state);
     this.cursorRing
       .setPosition(cursorX, cursorY)
@@ -175,7 +218,7 @@ export class FieldView {
     this.cursorDot.setPosition(cursorX, cursorY);
   }
 
-  private updateCrystals(state: RunState): void {
+  private updateCrystals(state: RunState, dt: number): void {
     const scaleIn = balance.spawn.scaleInSeconds;
     for (let slot = 0; slot < MAX_CRYSTALS; slot++) {
       const c = state.crystals[slot];
@@ -187,7 +230,18 @@ export class FieldView {
       // Ease-out-back: overshoots a touch, then settles at full size.
       const t = Math.min(c.age / scaleIn, 1) - 1;
       const grow = 1 + 2.7 * t * t * t + 1.7 * t * t;
-      body.setScale(grow);
+
+      if (this.flash[slot] > 0) {
+        this.flash[slot] -= dt;
+        if (this.flash[slot] <= 0) body.clearTint();
+      }
+      let squash = 1;
+      if (this.squash[slot] > 0) {
+        this.squash[slot] = Math.max(0, this.squash[slot] - dt);
+        // Down to SQUASH_SCALE at the midpoint, then back to full size.
+        squash = 1 - (1 - SQUASH_SCALE) * Math.sin((Math.PI * this.squash[slot]) / SQUASH_SECONDS);
+      }
+      body.setScale(grow * squash);
       this.glows[slot].setScale(((c.radius * GLOW_SPREAD) / GLOW_TEXTURE_SIZE) * grow);
     }
   }

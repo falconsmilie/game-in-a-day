@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { unlockAudio } from '../audio/sfx';
 import { css, fonts, palette } from '../view/palette';
 import { generateTextures } from '../view/textures';
 
@@ -31,7 +32,11 @@ export class BootScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    const start = () => this.scene.start('Run');
+    const start = () => {
+      // This runs inside the click or key press, which is what lets audio start.
+      void unlockAudio();
+      this.scene.start('Run');
+    };
     this.input.once(Phaser.Input.Events.POINTER_UP, start);
     this.input.keyboard?.once(`${Phaser.Input.Keyboard.Events.KEY_DOWN}SPACE`, start);
     this.input.keyboard?.once(`${Phaser.Input.Keyboard.Events.KEY_DOWN}ENTER`, start);

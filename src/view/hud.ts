@@ -20,6 +20,7 @@ export class Hud {
   private readonly comboLabel: Phaser.GameObjects.Text;
   private readonly comboWindow: Phaser.GameObjects.Rectangle;
   private readonly timerBar: Phaser.GameObjects.Rectangle;
+  private readonly mutedLabel: Phaser.GameObjects.Text;
 
   // Text is redrawn only when the shown value changes; a redraw uploads a texture.
   private shownShards = -1;
@@ -77,8 +78,19 @@ export class Hud {
       .rectangle(0, hudHeight - BAR_HEIGHT, width, BAR_HEIGHT, palette.accent, 1)
       .setOrigin(0);
 
+    this.mutedLabel = scene.add
+      .text(width - 24, midY, 'MUTED (M)', {
+        fontFamily: fonts.heading,
+        fontSize: 18,
+        color: css(palette.uiText),
+      })
+      .setOrigin(1, 0.5)
+      .setAlpha(0.6)
+      .setVisible(false);
+
     layer.add([
       strip,
+      this.mutedLabel,
       this.shardIcon,
       this.shardText,
       this.comboText,
@@ -87,6 +99,10 @@ export class Hud {
       track,
       this.timerBar,
     ]);
+  }
+
+  setMuted(muted: boolean): void {
+    this.mutedLabel.setVisible(muted);
   }
 
   /** The counter jumps a little when a piece is collected. */

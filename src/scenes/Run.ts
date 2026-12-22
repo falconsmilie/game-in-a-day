@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
+import { playSound, resumeAudio, toggleMuted } from '../audio/sfx';
 import { balance } from '../rules/balance';
+import { CRYSTAL_KINDS } from '../rules/crystals';
 import {
   baseStats,
   createRun,
@@ -28,6 +30,7 @@ export class RunScene extends Phaser.Scene {
   private hud!: Hud;
 
   private readonly pointerInput: RunInput = { x: 0, y: 0 };
+  private readonly shake = new Phaser.Math.Vector2();
   private pointerSeen = false;
   private endClock = 0;
   private resultsShown = false;
@@ -59,8 +62,12 @@ export class RunScene extends Phaser.Scene {
     this.pointerInput.x = this.pointerSeen ? pointer.x : this.state.cursorX;
     this.pointerInput.y = this.pointerSeen ? pointer.y : this.state.cursorY;
     this.input.on(Phaser.Input.Events.POINTER_MOVE, this.onPointer, this);
-    this.input.on(Phaser.Input.Events.POINTER_DOWN, this.onPointer, this);
+    this.input.on(Phaser.Input.Events.POINTER_DOWN, this.onPointerDown, this);
     this.input.setDefaultCursor('crosshair');
+
+    this.hud.setMuted(session.muted);
+    const keyDown = Phaser.Input.Keyboard.Events.KEY_DOWN;
+    this.input.keyboard?.on(`${keyDown}M`, this.onMuteKey, this);
   }
 
   /** The live run, for the debug hook. */
@@ -80,6 +87,15 @@ export class RunScene extends Phaser.Scene {
 
   private onPointer(): void {
     this.pointerSeen = true;
+  }
+
+  private onPointerDown(): void {
+    this.pointerSeen = true;
+    resumeAudio();
+  }
+
+  private onMuteKey(event: KeyboardEvent): void {
+    if (!event.repeat) this.hud.setMuted(toggleMuted());
   }
 
   override update(_time: number, deltaMs: number): void {
@@ -118,9 +134,10 @@ export class RunScene extends Phaser.Scene {
     }
   }
 
-  /** Turns the events of one rule step into sprites and rings. */
+  /** Turns the events of one rule step into sprites, rings, particles, shake and sound. */
   private present(events: RunEvents): void {
     const feel = balance.feel;
+    let shakePx = 0;
     for (let i = 0; i < events.count; i++) {
       const e = events.items[i];
       switch (e.type) {
@@ -129,15 +146,25 @@ export class RunScene extends Phaser.Scene {
           break;
         case EventType.Pulse:
           this.field.ring(e.x, e.y, e.value, feel.pulseRingSeconds, palette.accent, 3);
+          // One click per pulse that connects, not one per crystal.
+          if (e.count > 0) playSound('hit');
+          break;
+        case EventType.Hit:
+          this.field.hitCrystal(e.slot);
           break;
         case EventType.Shatter:
           this.field.hideCrystal(e.slot);
+          this.field.burst(e.x, e.y, CRYSTAL_KINDS[e.kind].color);
+          shakePx = Math.max(shakePx, feel.shatterShake);
+          playSound('shatter');
           break;
         case EventType.Blast:
           this.field.ring(e.x, e.y, e.value, feel.blastRingSeconds, palette.blast, 5);
+          shakePx = Math.max(shakePx, feel.blastShake);
           break;
         case EventType.Collect:
           this.hud.popShards();
+          playSound('collect');
           break;
         case EventType.TimeUp:
           this.field.beginSweep(this.hud.counterX, this.hud.counterY);
@@ -145,6 +172,11 @@ export class RunScene extends Phaser.Scene {
         default:
           break;
       }
+    }
+    if (shakePx > 0) {
+      // Camera shake takes a fraction of the view per axis; this makes it whole pixels.
+      this.shake.set(shakePx / this.scale.width, shakePx / this.scale.height);
+      this.cameras.main.shake(feel.shakeSeconds * 1000, this.shake, true);
     }
   }
 }

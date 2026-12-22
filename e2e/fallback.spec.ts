@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { DebugState } from '../src/debug/hook';
 import { upgradeDef } from '../src/rules/upgrades';
+import { shot } from './shots';
 
 /** Collects console errors and page errors; every test asserts this stays empty. */
 function watchErrors(page: Page): string[] {
@@ -104,7 +105,7 @@ test('with no WebGL the game falls back to Canvas and runs with no bloom and no 
   const state = await getState(page);
   expect(state.renderer).toBe('canvas');
   expect(state.bloom).toBe(false);
-  await page.screenshot({ path: 'artifacts/m3-canvas-fallback.png' });
+  await page.screenshot({ path: shot('m3-canvas-fallback') });
   expect(errors).toEqual([]);
 });
 
@@ -134,6 +135,6 @@ test('on Low quality the game runs with no bloom and no errors', async ({ page }
   expect(state.quality).toBe('low');
   expect(state.bloom).toBe(false);
   expect(state.renderScale).toBe(1);
-  await page.screenshot({ path: 'artifacts/m3-low-quality.png' });
+  await page.screenshot({ path: shot('m3-low-quality') });
   expect(errors).toEqual([]);
 });

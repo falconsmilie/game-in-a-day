@@ -61,7 +61,11 @@ export async function unlockAudio(): Promise<void> {
 
 /** Some browsers suspend the context until a gesture; resuming is cheap and idempotent. */
 export function resumeAudio(): void {
-  if (context && context.state === 'suspended') void context.resume();
+  if (context?.state !== 'suspended') return;
+  // A resume that is still pending when the page reloads is rejected (Firefox reports
+  // "Navigated away from page"). There is nothing to do about it: the next gesture on the
+  // new page resumes again.
+  context.resume().catch(() => {});
 }
 
 /**

@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import type { DebugState } from '../src/debug/hook';
 import { SAVE_KEY } from '../src/rules/save';
 import { cost, UPGRADES, upgradeDef } from '../src/rules/upgrades';
+import { shot } from './shots';
 
 /** Collects console errors and page errors; every test asserts this stays empty. */
 function watchErrors(page: Page): string[] {
@@ -17,6 +18,14 @@ async function getState(page: Page): Promise<DebugState> {
   const state = await page.evaluate(() => window.__plinkplinkboom?.getState() ?? null);
   if (!state) throw new Error('the debug hook is not installed');
   return state;
+}
+
+/**
+ * Whether the browser has Web Audio at all. Playwright's WebKit build for Windows does not,
+ * and the game then plays without sound, as it is meant to.
+ */
+async function hasWebAudio(page: Page): Promise<boolean> {
+  return page.evaluate(() => typeof AudioContext !== 'undefined');
 }
 
 async function waitForScene(page: Page, scene: string, timeout = 20_000): Promise<void> {
@@ -83,7 +92,7 @@ test('buying Extra Time on the Tree costs shards and makes the next run longer',
   expect(bought.levels.time).toBe(1);
   expect(bought.bank).toBe(bank - cost('time', 0));
   await page.waitForTimeout(300);
-  await page.screenshot({ path: 'artifacts/m3-tree.png' });
+  await page.screenshot({ path: shot('m3-tree') });
 
   // The stat change: a run is now 50 s, not 45 s.
   await page.keyboard.press('Space');
@@ -171,7 +180,7 @@ test('Esc pauses the run and Esc resumes it', async ({ page }) => {
   expect(paused).toBeGreaterThan(40);
   await page.waitForTimeout(700);
   expect((await getState(page)).timeLeft).toBe(paused);
-  await page.screenshot({ path: 'artifacts/m3-pause.png' });
+  await page.screenshot({ path: shot('m3-pause') });
 
   await page.keyboard.press('Escape');
   await waitForScene(page, 'Run');
@@ -229,14 +238,20 @@ test('M mutes: no sound starts while muted, and the setting survives a reload', 
   await waitForScene(page, 'Run');
   // Park the pointer in the HUD strip, where the pulse hits nothing and ticks every time.
   await moveGame(page, 640, 40);
-  await page.waitForFunction(() => window.__plinkplinkboom?.getState().audio.ready === true);
+  // Without Web Audio there are no sounds to count; the setting itself is still checked.
+  const audible = await hasWebAudio(page);
+  if (audible) {
+    await page.waitForFunction(() => window.__plinkplinkboom?.getState().audio.ready === true);
+  }
   const played = async () => (await getState(page)).audio.played;
-  const waitForMoreThan = (count: number) =>
-    page.waitForFunction(
+  const waitForMoreThan = async (count: number) => {
+    if (!audible) return;
+    await page.waitForFunction(
       (n) => (window.__plinkplinkboom?.getState().audio.played ?? 0) > n,
       count,
       { timeout: 20_000 },
     );
+  };
   /** Waits until the run timer has dropped by `seconds` of game time. */
   const playFor = async (seconds: number) => {
     const from = (await getState(page)).timeLeft;
@@ -309,7 +324,7 @@ test('a forced Core break reaches the Win screen', async ({ page }) => {
   expect(core).toMatchObject({ x: 640, y: 400, hp: 50000 });
   await moveGame(page, 640, 400);
   await page.waitForTimeout(600);
-  await page.screenshot({ path: 'artifacts/m3-core.png' });
+  await page.screenshot({ path: shot('m3-core') });
 
   await page.evaluate(() => window.__plinkplinkboom?.setTimeScale(12));
   await page.waitForFunction(() => window.__plinkplinkboom?.getState().ended === true, null, {
@@ -329,7 +344,7 @@ test('a forced Core break reaches the Win screen', async ({ page }) => {
   expect(mostParticles).toBeLessThanOrEqual(600);
   await waitForScene(page, 'Win', 20_000);
   await page.waitForTimeout(300);
-  await page.screenshot({ path: 'artifacts/m3-win.png' });
+  await page.screenshot({ path: shot('m3-win') });
   expect((await readSave(page))?.stats.won).toBe(true);
 
   // "Keep playing" goes back to the Tree with everything still owned.

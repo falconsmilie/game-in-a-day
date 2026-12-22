@@ -31,6 +31,8 @@ export default defineConfig({
       testIgnore: /perf\.spec\.ts/,
       use: { browserName: 'chromium', launchOptions: { args: SOFTWARE_WEBGL } },
     },
+    { name: 'firefox', testIgnore: /perf\.spec\.ts/, use: { browserName: 'firefox' } },
+    { name: 'webkit', testIgnore: /perf\.spec\.ts/, use: { browserName: 'webkit' } },
     {
       // Frame times of the worst-case scene. Not part of `npm run smoke`.
       name: 'perf',

@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { DebugState } from '../src/debug/hook';
 import { UPGRADES, upgradeDef } from '../src/rules/upgrades';
+import { shot } from './shots';
 
 /** Collects console errors and page errors; every test asserts this stays empty. */
 function watchErrors(page: Page): string[] {
@@ -16,6 +17,14 @@ async function getState(page: Page): Promise<DebugState> {
   const state = await page.evaluate(() => window.__plinkplinkboom?.getState() ?? null);
   if (!state) throw new Error('the debug hook is not installed');
   return state;
+}
+
+/**
+ * Whether the browser has Web Audio at all. Playwright's WebKit build for Windows does not,
+ * and the game then plays without sound, as it is meant to.
+ */
+async function hasWebAudio(page: Page): Promise<boolean> {
+  return page.evaluate(() => typeof AudioContext !== 'undefined');
 }
 
 async function waitForScene(page: Page, scene: string): Promise<void> {
@@ -103,10 +112,15 @@ test('boots, plays 10 seconds with a scripted pointer and earns shards', async (
   expect(state.shattered).toBeGreaterThan(0);
   expect(state.runShards).toBeGreaterThan(0);
   expect(state.timeLeft).toBeLessThanOrEqual(start.timeLeft - PLAY_SECONDS);
-  // The click on the Title screen unlocked the audio, and the run made sounds.
-  expect(state.audio.ready).toBe(true);
-  expect(state.audio.played).toBeGreaterThan(0);
-  await page.screenshot({ path: 'artifacts/m3-run-early.png' });
+  if (await hasWebAudio(page)) {
+    // The click on the Title screen unlocked the audio, and the run made sounds.
+    expect(state.audio.ready).toBe(true);
+    expect(state.audio.played).toBeGreaterThan(0);
+  } else {
+    // No Web Audio in this browser: the run above went through without it.
+    expect(state.audio).toEqual({ ready: false, played: 0 });
+  }
+  await page.screenshot({ path: shot('m3-run-early') });
   expect(errors).toEqual([]);
 });
 
@@ -142,7 +156,7 @@ test('a late-game run stays inside the particle and damage-number caps', async (
     if (played >= LATE_PLAY_SECONDS) break;
     if (!pictured && played >= LATE_PLAY_SECONDS / 2) {
       pictured = true;
-      await page.screenshot({ path: 'artifacts/m3-run-late.png' });
+      await page.screenshot({ path: shot('m3-run-late') });
     }
     if (!isOnCrystal(state, target)) {
       const next = nearestLightCrystal(state, target);
@@ -173,7 +187,7 @@ test('a late-game run stays inside the particle and damage-number caps', async (
   const point = await toPage(page, chain.x, chain.y);
   await page.mouse.move(point.x, point.y);
   await page.waitForTimeout(400);
-  await page.screenshot({ path: 'artifacts/m3-tree-late.png' });
+  await page.screenshot({ path: shot('m3-tree-late') });
   expect(errors).toEqual([]);
 });
 
@@ -191,7 +205,7 @@ test('time-up opens Results, then Space twice goes through the Tree to a new run
   expect(ended.ended).toBe(true);
   expect(ended.timeLeft).toBe(0);
   await page.waitForTimeout(1300);
-  await page.screenshot({ path: 'artifacts/m3-results.png' });
+  await page.screenshot({ path: shot('m3-results') });
 
   const pressed = Date.now();
   await page.keyboard.press('Space');
@@ -252,7 +266,7 @@ test('the debug hook is absent from a production page without ?debug=1', async (
   await expect(page.locator('canvas')).toBeVisible();
   await page.waitForTimeout(500);
   expect(await page.evaluate(() => typeof window.__plinkplinkboom)).toBe('undefined');
-  await page.screenshot({ path: 'artifacts/m3-title.png' });
+  await page.screenshot({ path: shot('m3-title') });
 
   // The game still starts and runs without the hook.
   await page.mouse.click(640, 360);

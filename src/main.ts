@@ -21,6 +21,9 @@ const game = new Phaser.Game({
   // Text sits on whole pixels. Half-pixel positions blur it, and the blur gets worse
   // when the browser stretches the canvas to a larger window.
   render: { roundPixels: true },
+  // The sounds are ZzFX buffers played by src/audio/sfx.ts. Without this, Phaser makes an
+  // AudioContext of its own at boot, which a browser blocks and warns about.
+  audio: { noAudio: true },
   scale: {
     parent: 'game',
     mode: Phaser.Scale.FIT,

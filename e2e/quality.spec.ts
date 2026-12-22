@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { DebugState } from '../src/debug/hook';
 import { SAVE_KEY } from '../src/rules/save';
+import { shot } from './shots';
 
 /**
  * The automatic switch to Low quality (SPEC section 13). It needs a renderer that is known
@@ -65,7 +66,7 @@ test('a slow machine is switched to Low quality once, and told so', async ({ pag
   expect(low.bloom).toBe(false);
   expect(low.renderScale).toBe(1);
   expect(await canvasWidth(page)).toBe(1280);
-  await page.screenshot({ path: 'artifacts/m4-auto-low.png' });
+  await page.screenshot({ path: shot('m4-auto-low') });
 
   // The setting is saved, so the next visit starts on Low.
   const saved = await page.evaluate((key) => window.localStorage.getItem(key), SAVE_KEY);

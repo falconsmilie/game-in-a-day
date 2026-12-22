@@ -17,6 +17,7 @@ import { deriveStats } from '../rules/stats';
 import { session } from '../session';
 import { game, saveGame } from '../store';
 import { fitScene, renderScale } from '../view/display';
+import { showsDamageNumber } from '../view/feedback';
 import { coreCrackStage, FieldView } from '../view/fieldView';
 import { Hud } from '../view/hud';
 import { palette } from '../view/palette';
@@ -324,7 +325,7 @@ export class RunScene extends Phaser.Scene {
           field.hitCrystal(e.slot);
           const def = CRYSTAL_KINDS[e.kind];
           if (e.crit) crit = true;
-          if (e.crit || e.value >= def.hp * feel.damageNumberShare) {
+          if (showsDamageNumber(e.value, def.hp, e.crit)) {
             field.damageNumber(e.x, e.y - def.radius * 0.6, e.value, e.crit);
           }
           if (e.kind === CORE) {

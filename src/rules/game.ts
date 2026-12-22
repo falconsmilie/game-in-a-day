@@ -1,9 +1,7 @@
 import type { RunState } from './run';
+import { type Levels, UPGRADE_IDS, zeroLevels } from './upgrades';
 
 export type Quality = 'high' | 'low';
-
-/** Upgrade levels by upgrade id. An id that is missing counts as level 0. */
-export type Levels = Record<string, number>;
 
 export interface GameStats {
   runs: number;
@@ -56,7 +54,7 @@ export function newGame(): GameState {
   return {
     version: GAME_VERSION,
     bank: 0,
-    levels: {},
+    levels: zeroLevels(),
     stats: newStats(),
     settings: newSettings(),
   };
@@ -65,7 +63,7 @@ export function newGame(): GameState {
 /** True once there is anything a reset would lose: a finished run, shards or an upgrade. */
 export function hasProgress(game: GameState): boolean {
   if (game.stats.runs > 0 || game.bank > 0) return true;
-  for (const id in game.levels) {
+  for (const id of UPGRADE_IDS) {
     if (game.levels[id] > 0) return true;
   }
   return false;
@@ -75,7 +73,7 @@ export function hasProgress(game: GameState): boolean {
 export function resetProgress(game: GameState): void {
   game.version = GAME_VERSION;
   game.bank = 0;
-  game.levels = {};
+  game.levels = zeroLevels();
   game.stats = newStats();
 }
 

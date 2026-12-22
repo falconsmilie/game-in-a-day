@@ -4,7 +4,7 @@ export interface CrystalKind {
   hp: number;
   /** Shards dropped on shatter, before multipliers. */
   shards: number;
-  /** Relative spawn weight. */
+  /** Relative spawn weight. 0 = never picked by weight. */
   weight: number;
   radius: number;
   /** 0xRRGGBB, used by the view. */
@@ -12,6 +12,10 @@ export interface CrystalKind {
   /** On shatter, damage dealt to nearby crystals as a multiple of pulse damage. 0 = no blast. */
   blastDamageMult: number;
   blastRadius: number;
+  /** Seconds it stays on the field before it vanishes with no drop. 0 = until shattered. */
+  lifetime: number;
+  /** Deep Veins level that unlocks the kind. 0 = there from the start. */
+  deepLevel: number;
 }
 
 /**
@@ -29,6 +33,8 @@ export const CRYSTAL_KINDS: readonly CrystalKind[] = [
     color: 0x5ad1ff,
     blastDamageMult: 0,
     blastRadius: 0,
+    lifetime: 0,
+    deepLevel: 0,
   },
   {
     id: 'dense',
@@ -40,6 +46,8 @@ export const CRYSTAL_KINDS: readonly CrystalKind[] = [
     color: 0x4f7cff,
     blastDamageMult: 0,
     blastRadius: 0,
+    lifetime: 0,
+    deepLevel: 0,
   },
   {
     id: 'volatile',
@@ -51,6 +59,61 @@ export const CRYSTAL_KINDS: readonly CrystalKind[] = [
     color: 0xff6b4a,
     blastDamageMult: 3,
     blastRadius: 120,
+    lifetime: 0,
+    deepLevel: 0,
+  },
+  {
+    // Never picked by weight: a spawn becomes Gilded on the Gilded Veins chance.
+    id: 'gilded',
+    name: 'Gilded',
+    hp: 10,
+    shards: 30,
+    weight: 0,
+    radius: 20,
+    color: 0xffd34d,
+    blastDamageMult: 0,
+    blastRadius: 0,
+    lifetime: 4,
+    deepLevel: 0,
+  },
+  {
+    id: 'amethyst',
+    name: 'Amethyst',
+    hp: 60,
+    shards: 30,
+    weight: 14,
+    radius: 30,
+    color: 0xb57bff,
+    blastDamageMult: 0,
+    blastRadius: 0,
+    lifetime: 0,
+    deepLevel: 1,
+  },
+  {
+    id: 'ruby',
+    name: 'Ruby',
+    hp: 400,
+    shards: 240,
+    weight: 10,
+    radius: 36,
+    color: 0xff4d7a,
+    blastDamageMult: 0,
+    blastRadius: 0,
+    lifetime: 0,
+    deepLevel: 2,
+  },
+  {
+    id: 'prism',
+    name: 'Prism',
+    hp: 2500,
+    shards: 1800,
+    weight: 7,
+    radius: 44,
+    color: 0xffffff,
+    blastDamageMult: 0,
+    blastRadius: 0,
+    lifetime: 0,
+    deepLevel: 3,
   },
 ];
 

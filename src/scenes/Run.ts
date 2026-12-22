@@ -3,7 +3,6 @@ import { playSound, resumeAudio, toggleMuted } from '../audio/sfx';
 import { balance } from '../rules/balance';
 import { CRYSTAL_KINDS } from '../rules/crystals';
 import {
-  baseStats,
   createRun,
   EventType,
   expireTimer,
@@ -12,6 +11,7 @@ import {
   type RunState,
   step,
 } from '../rules/run';
+import { baseStats } from '../rules/stats';
 import { session } from '../session';
 import { FieldView } from '../view/fieldView';
 import { Hud } from '../view/hud';

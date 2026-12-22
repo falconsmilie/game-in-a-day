@@ -3,11 +3,11 @@ import {
   type GameSettings,
   type GameState,
   type GameStats,
-  type Levels,
   newGame,
   newSettings,
   newStats,
 } from './game';
+import { type Levels, UPGRADES, zeroLevels } from './upgrades';
 
 /** The storage key of the one save (SPEC section 11). */
 export const SAVE_KEY = 'plinkplinkboom.save.v1';
@@ -30,11 +30,14 @@ function flag(value: unknown, fallback: boolean): boolean {
 }
 
 function readLevels(raw: Record<string, unknown>): Levels {
-  const levels: Levels = {};
-  for (const id of Object.keys(raw)) {
-    const level = raw[id];
-    // A level that is not a whole number of at least 1 is dropped, which reads as level 0.
-    if (typeof level === 'number' && Number.isInteger(level) && level > 0) levels[id] = level;
+  const levels = zeroLevels();
+  // Only known upgrades are read, so an id from another version is dropped.
+  for (const def of UPGRADES) {
+    const level = raw[def.id];
+    // A level that is not a whole number of at least 1 reads as level 0.
+    if (typeof level === 'number' && Number.isInteger(level) && level > 0) {
+      levels[def.id] = Math.min(level, def.maxLevel);
+    }
   }
   return levels;
 }

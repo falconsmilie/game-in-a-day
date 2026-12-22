@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { bankRun, type GameState, hasProgress, newGame, resetProgress } from '../src/rules/game';
 import { createRun } from '../src/rules/run';
 import { parseSave, SAVE_KEY, serialise } from '../src/rules/save';
+import { zeroLevels } from '../src/rules/upgrades';
 
 function playedGame(): GameState {
   const game = newGame();
   game.bank = 1234;
-  game.levels = { power: 3, wide: 1 };
+  game.levels = { ...zeroLevels(), power: 3, wide: 1 };
   game.stats = {
     runs: 7,
     totalShards: 5000,
@@ -23,7 +24,9 @@ function playedGame(): GameState {
 describe('new game', () => {
   it('starts empty, with sound on, High quality and shake on', () => {
     const game = newGame();
-    expect(game).toMatchObject({ version: 1, bank: 0, levels: {} });
+    expect(game).toMatchObject({ version: 1, bank: 0 });
+    expect(game.levels).toEqual(zeroLevels());
+    expect(Object.values(game.levels).every((level) => level === 0)).toBe(true);
     expect(game.stats).toEqual({
       runs: 0,
       totalShards: 0,
@@ -108,12 +111,25 @@ describe('save', () => {
     }
   });
 
-  it('drops levels that are not whole numbers above 0', () => {
+  it('reads levels that are not whole numbers above 0 as level 0', () => {
     const text = JSON.stringify({
       ...newGame(),
       levels: { power: 2, wide: -1, quick: 1.5, value: 'three', magnet: 0, time: null },
     });
-    expect(parseSave(text).levels).toEqual({ power: 2 });
+    expect(parseSave(text).levels).toEqual({ ...zeroLevels(), power: 2 });
+  });
+
+  it('drops unknown upgrades and caps a level at the upgrade maximum', () => {
+    const text = JSON.stringify({
+      ...newGame(),
+      levels: { power: 99, core: 4, laser: 3, wide: 8 },
+    });
+    expect(parseSave(text).levels).toEqual({ ...zeroLevels(), power: 10, core: 1, wide: 8 });
+  });
+
+  it('fills in upgrades the save does not mention', () => {
+    const game = parseSave('{"version":1,"bank":5,"levels":{"wide":2}}');
+    expect(game.levels).toEqual({ ...zeroLevels(), wide: 2 });
   });
 
   it('falls back to defaults for missing or bad stats and settings', () => {
@@ -126,7 +142,7 @@ describe('save', () => {
     });
     const game = parseSave(text);
     expect(game.bank).toBe(50);
-    expect(game.levels).toEqual({ power: 1 });
+    expect(game.levels).toEqual({ ...zeroLevels(), power: 1 });
     expect(game.stats).toEqual({
       runs: 3,
       totalShards: 0,
@@ -141,7 +157,7 @@ describe('save', () => {
 
   it('keeps the bank and levels when stats and settings are missing', () => {
     const game = parseSave('{"version":1,"bank":77,"levels":{"wide":2}}');
-    expect(game).toEqual({ ...newGame(), bank: 77, levels: { wide: 2 } });
+    expect(game).toEqual({ ...newGame(), bank: 77, levels: { ...zeroLevels(), wide: 2 } });
   });
 });
 

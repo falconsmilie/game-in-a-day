@@ -1,14 +1,13 @@
 import {
-  baseStats,
   clearField,
   createRun,
   type EventType,
   type RunEvent,
   type RunInput,
   type RunState,
-  type RunStats,
   step,
 } from '../src/rules/run';
+import { baseStats, type RunStats } from '../src/rules/stats';
 
 export const DT = 1 / 60;
 

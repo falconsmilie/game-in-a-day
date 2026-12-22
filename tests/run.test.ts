@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { balance } from '../src/rules/balance';
 import { CRYSTAL_KINDS, kindIndex } from '../src/rules/crystals';
 import {
-  baseStats,
   comboMultiplier,
   createRun,
   EventType,
@@ -15,6 +14,7 @@ import {
   type RunState,
   step,
 } from '../src/rules/run';
+import { baseStats } from '../src/rules/stats';
 import { addPiece, advance, DT, emptyRun, ofType } from './helpers';
 
 const COMMON = kindIndex('common');
@@ -30,8 +30,8 @@ function activeCrystals(state: RunState) {
 }
 
 describe('crystal table', () => {
-  it('has the three milestone 1 kinds with the spec numbers', () => {
-    expect(CRYSTAL_KINDS.map((k) => k.id)).toEqual(['common', 'dense', 'volatile']);
+  it('has the three starting kinds with the spec numbers', () => {
+    expect(CRYSTAL_KINDS.slice(0, 3).map((k) => k.id)).toEqual(['common', 'dense', 'volatile']);
     expect(CRYSTAL_KINDS[COMMON]).toMatchObject({ hp: 2, shards: 1, weight: 70, radius: 16 });
     expect(CRYSTAL_KINDS[DENSE]).toMatchObject({ hp: 14, shards: 6, weight: 20, radius: 24 });
     expect(CRYSTAL_KINDS[VOLATILE]).toMatchObject({

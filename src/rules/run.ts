@@ -1,6 +1,7 @@
 import { balance } from './balance';
 import { CRYSTAL_KINDS } from './crystals';
 import { createRng, nextFloat, type Rng } from './rng';
+import { baseStats, type RunStats } from './stats';
 
 /** Crystal slots. Above the largest field cap the upgrades can reach (54), with headroom. */
 export const MAX_CRYSTALS = 64;
@@ -9,45 +10,6 @@ export const MAX_PIECES = 400;
 /** Events kept per step. More than a worst-case step produces; extras are dropped. */
 export const MAX_EVENTS = 1024;
 const MIN_PULSE_INTERVAL = 0.02;
-
-/** The player's numbers for one run. Milestone 2 derives these from upgrade levels. */
-export interface RunStats {
-  runSeconds: number;
-  pulseInterval: number;
-  pulseDamage: number;
-  pulseRadius: number;
-  critChance: number;
-  critMult: number;
-  fieldCap: number;
-  spawnRate: number;
-  /** Spawn weight per crystal kind, parallel to CRYSTAL_KINDS. 0 means locked. */
-  spawnWeights: number[];
-  magnetRadius: number;
-  comboWindow: number;
-  comboMaxMult: number;
-  shardValueMult: number;
-}
-
-/** Stats with zero upgrades, read from the balance table. */
-export function baseStats(): RunStats {
-  const spawnWeights: number[] = [];
-  for (let i = 0; i < CRYSTAL_KINDS.length; i++) spawnWeights.push(CRYSTAL_KINDS[i].weight);
-  return {
-    runSeconds: balance.run.seconds,
-    pulseInterval: balance.pulse.interval,
-    pulseDamage: balance.pulse.damage,
-    pulseRadius: balance.pulse.radius,
-    critChance: balance.pulse.critChance,
-    critMult: balance.pulse.critMult,
-    fieldCap: balance.spawn.fieldCap,
-    spawnRate: balance.spawn.rate,
-    spawnWeights,
-    magnetRadius: balance.shards.magnetRadius,
-    comboWindow: balance.combo.window,
-    comboMaxMult: balance.combo.maxMult,
-    shardValueMult: 1,
-  };
-}
 
 export interface Crystal {
   active: boolean;

@@ -104,7 +104,7 @@ _Agent fills this in, then stops._
 ### Tasks
 
 - [x] Game state, `save.ts` with validation, and "Reset progress".
-- [ ] `upgrades.ts` with all 20 upgrades and Core Breaker, `cost()`, requirements and tree positions. `stats.ts` deriving player stats from levels. Unit tests for costs and for every derived stat.
+- [x] `upgrades.ts` with all 20 upgrades and Core Breaker, `cost()`, requirements and tree positions. `stats.ts` deriving player stats from levels. Unit tests for costs and for every derived stat.
 - [ ] Every upgrade effect in `run.ts`: crit, Chain Lightning, Shockwave, Volatile Seeds, Giant Pulse, Gilded crystals and Overtime, Drones, Deep Veins kinds, Shard Value and Rich Veins, Momentum, Extra Time, Dense Field, Magnet. One unit test per effect.
 - [ ] Tree scene per SPEC section 5: layout from data, four node states, tooltips, buy, hold to repeat, "Go again".
 - [ ] Title scene, the Results to Tree to Run flow, and the pause overlay with settings.
@@ -251,6 +251,10 @@ Never cut: the feel list for hit, shatter and collect; saving; the Core and the 
 | 2026-12-22 | M2: "Reset progress" wipes the bank, upgrades and stats and keeps the settings (mute, quality, shake) | Settings describe the player's machine and ears, not their progress |
 | 2026-12-22 | M2: a save with a sound frame (version 1, a valid bank, a levels object) keeps what can be read: bad levels are dropped and missing stats or settings take defaults. Anything else is a fresh game | SPEC 11 asks for a fresh game from a corrupt save; losing a whole save to one bad field would be harsher than needed |
 | 2026-12-22 | M2: "a save exists" on the Title screen means there is progress to lose (a finished run, shards or an upgrade), not that a settings-only save was written | Muting before the first run should not send the player to an empty Tree screen |
+| 2026-12-22 | M2: Core Breaker sits on the Tree hub. Root upgrades still connect to the hub; the two requirement lines (Overcharge, Deep Veins) also end there | Its requirements are in opposite branches (Force up-left, Time down-right), so any other spot sends a line across the whole tree |
+| 2026-12-22 | M2: a node's glyph is a two-letter mark (, , ...) and the name is printed under the node | Symbol characters depend on the fonts a machine has; letters always draw. The glyph is one string per row in the upgrade table, so Milestone 3 can swap in real icons |
+| 2026-12-22 | M2:  and  moved from  to ; what one level of each upgrade does is in , and costs, limits and requirements are in the upgrade table | Planned in Milestone 1. Effect sizes are tunable numbers; the tooltip text reads the same numbers, so it cannot drift from the rules |
+| 2026-12-22 | M2: Volatile Seeds multiplies the base Volatile weight by (1 + level) and blast damage by (1 + 0.5 x level): the bonuses add up, they do not compound | "+100%" and "+50%" per level read as additive, like Shard Value and Magnet |
 
 ## Questions for Shane
 

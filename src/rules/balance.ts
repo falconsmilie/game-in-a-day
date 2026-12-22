@@ -58,6 +58,73 @@ export const balance = {
     step: 0.05,
     maxMult: 2,
   },
+  /** What one level of each upgrade does (SPEC section 5). Costs are in the upgrade table. */
+  upgrades: {
+    /** Pulse Power: pulse damage added. */
+    powerDamage: 1,
+    /** Quick Pulse: the pulse interval is multiplied by this. */
+    quickIntervalMult: 0.9,
+    /** Critical Flaw: crit chance added. */
+    flawCritChance: 0.06,
+    /** Fracture: crit multiplier added. */
+    fractureCritMult: 0.5,
+    /** Overcharge: pulse damage is multiplied by this. */
+    overchargeDamageMult: 1.5,
+    /** Wide Pulse: share of the base pulse radius added. */
+    wideRadius: 0.12,
+    /** Shockwave: share of a shattered crystal's max HP dealt to its neighbours. */
+    shockDamage: 0.1,
+    /** Volatile Seeds: share of the base Volatile spawn weight and blast damage added. */
+    seedsWeight: 1,
+    seedsBlast: 0.5,
+    /** Shard Value: share of the base shard value added. */
+    valueBonus: 0.2,
+    /** Magnet: share of the base magnet radius added. */
+    magnetRadius: 0.4,
+    /** Gilded Veins: chance added that a spawn is Gilded. */
+    gildedChance: 0.015,
+    /** Momentum: seconds added to the combo window, and multiplier added to the combo cap. */
+    momentumWindow: 0.3,
+    momentumCap: 0.5,
+    /** Rich Veins: shard value is multiplied by this. */
+    richMult: 1.4,
+    /** Extra Time: seconds added to the run. */
+    timeSeconds: 5,
+    /** Dense Field: crystals added to the field cap; the spawn rate is multiplied. */
+    denseCap: 5,
+    denseRateMult: 1.2,
+    /** Overtime: seconds one Gilded shatter adds, and the most a run can gain per level. */
+    overtimeSeconds: 1,
+    overtimeMaxSeconds: 3,
+  },
+  chain: {
+    /** Arcs reach crystals this far from the cursor. */
+    range: 320,
+    /** Share of the pulse's damage one arc deals. */
+    damageMult: 0.5,
+  },
+  shock: {
+    radius: 110,
+  },
+  giant: {
+    /** Every Nth pulse is giant, by Giant Pulse level. */
+    every: [5, 4, 3],
+    radiusMult: 1.5,
+    damageMult: 2,
+  },
+  drones: {
+    /** Seconds between two hits of the same drone. */
+    interval: 0.8,
+    range: 260,
+    /** Share of pulse damage one drone hit deals. */
+    damageMult: 0.5,
+    /** View only: how far from the cursor the drones circle. */
+    orbitRadius: 90,
+  },
+  core: {
+    /** No other crystal spawns with any part of it this close to the Core's centre. */
+    clearance: 150,
+  },
   /** View-side feedback values. The rules never read these. */
   feel: {
     shatterShake: 5,

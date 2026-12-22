@@ -20,11 +20,14 @@ import { fitScene, renderScale } from '../view/display';
 import { coreCrackStage, FieldView } from '../view/fieldView';
 import { Hud } from '../view/hud';
 import { palette } from '../view/palette';
+import { addBackdrop } from '../view/ui';
 
 /** Largest step handed to the rules; a slow frame slows the game instead of skipping it. */
 const MAX_DT = 1 / 30;
 /** Shortest pause between time-up and the Results overlay, even with nothing to sweep. */
 const MIN_END_SECONDS = 0.35;
+/** The backdrop is drawn this far past each edge, so a shake never shows a bare border. */
+const BACKDROP_OVERSCAN = 24;
 /** The slow motion of the Core explosion eases back to full speed over this last share of it. */
 const CORE_BREAK_EASE = 0.4;
 const GILDED = kindIndex('gilded');
@@ -64,6 +67,7 @@ export class RunScene extends Phaser.Scene {
     // Two cameras, so screen shake moves the field and leaves the HUD readable.
     const world = this.add.layer();
     const hudLayer = this.add.layer();
+    world.add(addBackdrop(this, BACKDROP_OVERSCAN));
     this.field = new FieldView(this, world);
     this.hud = new Hud(this, hudLayer);
     this.cameras.main.ignore(hudLayer);

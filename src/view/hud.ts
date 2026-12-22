@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { balance } from '../rules/balance';
+import { CRYSTAL_KINDS, kindIndex } from '../rules/crystals';
 import { formatNumber } from '../rules/format';
 import { comboMultiplier, coreProgress, type RunState } from '../rules/run';
 import { css, fonts, palette } from './palette';
@@ -21,8 +22,8 @@ const COMBO_TINTS = [
   palette.shards,
   palette.gold,
   palette.blast,
-  0xff4d7a,
-  0xb57bff,
+  CRYSTAL_KINDS[kindIndex('ruby')].color,
+  CRYSTAL_KINDS[kindIndex('amethyst')].color,
 ];
 
 /** The HUD strip: shards on the left, combo in the centre, the timer bar along the bottom. */

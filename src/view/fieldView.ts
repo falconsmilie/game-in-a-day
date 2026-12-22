@@ -32,6 +32,25 @@ const CRACK_BELOW = [0.75, 0.5, 0.25];
 /** Rings are drawn once at this radius and scaled, so no geometry is rebuilt per frame. */
 const RING_BASE_RADIUS = 100;
 const GLOW_SPREAD = 3.4;
+/** A glow breathes between these two alphas; one that blasts breathes faster. */
+const GLOW_ALPHA = 0.46;
+const GLOW_BREATH = 0.1;
+const GLOW_BREATH_SPEED = 2.2;
+const GLOW_BREATH_SPEED_HOT = 7;
+/** Colours once round the hue wheel, for a crystal that shimmers (SPEC section 7). */
+const HUE_STEPS = 96;
+const HUE_SECONDS = 6;
+/** Pale on the crystal, so it stays near white; stronger on its glow. */
+const HUE_BODY = hueWheel(0.3);
+const HUE_GLOW = hueWheel(0.7);
+
+function hueWheel(saturation: number): number[] {
+  const colors: number[] = [];
+  for (let i = 0; i < HUE_STEPS; i++) {
+    colors.push(Phaser.Display.Color.HSVToRGB(i / HUE_STEPS, saturation, 1).color);
+  }
+  return colors;
+}
 const SWEEP_SECONDS = 0.45;
 /**
  * Hard cap on live particles (SPEC section 13), shared out between the three emitters:
@@ -128,8 +147,12 @@ export class FieldView {
   private readonly cursorDot: Phaser.GameObjects.Arc;
   private readonly dim: Phaser.GameObjects.Rectangle;
 
+  private readonly cursorGlow: Phaser.GameObjects.Image;
+
   /** Pulse radius the cursor ring was last styled for. */
   private cursorRadius = -1;
+  /** Seconds of view time, for the glow breathing and the hue cycle. */
+  private clock = 0;
 
   private sweeping = false;
   private sweepTime = 0;
@@ -256,6 +279,13 @@ export class FieldView {
       })
       .setDepth(DEPTH.spark);
 
+    this.cursorGlow = scene.add
+      .image(0, 0, TEX.glow)
+      .setTint(palette.accent)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setAlpha(0.55)
+      .setScale((36 / GLOW_SIZE) * SPRITE_SCALE)
+      .setDepth(DEPTH.cursor);
     this.cursorRing = scene.add
       .circle(0, 0, RING_BASE_RADIUS)
       .setStrokeStyle(2, palette.accent, 0.35)
@@ -279,7 +309,8 @@ export class FieldView {
     layer.add(this.numbers);
     layer.add(this.drones);
     layer.add(this.cracks);
-    layer.add([this.sparks, this.glints, this.boom, this.cursorRing, this.cursorDot, this.dim]);
+    layer.add([this.sparks, this.glints, this.boom]);
+    layer.add([this.cursorGlow, this.cursorRing, this.cursorDot, this.dim]);
   }
 
   /** Live particles across every emitter, for the debug hook. */
@@ -529,6 +560,7 @@ export class FieldView {
       this.sweepFromY[i] = sprite.y;
       if (sprite.visible) sprite.setDepth(DEPTH.sweep);
     }
+    this.cursorGlow.setVisible(false);
     this.cursorRing.setVisible(false);
     this.cursorDot.setVisible(false);
     for (let i = 0; i < MAX_DRONES; i++) this.drones[i].setVisible(false);
@@ -541,6 +573,7 @@ export class FieldView {
   }
 
   update(state: RunState, dt: number, cursorX: number, cursorY: number): void {
+    this.clock += dt;
     this.updateRings(dt);
     this.updateBolts(dt);
     this.updateFlares(dt);
@@ -562,6 +595,7 @@ export class FieldView {
         .setScale(radius / RING_BASE_RADIUS)
         .setStrokeStyle((2 * RING_BASE_RADIUS) / radius, palette.accent, 0.35);
     }
+    this.cursorGlow.setPosition(cursorX, cursorY);
     this.cursorRing.setPosition(cursorX, cursorY);
     this.cursorDot.setPosition(cursorX, cursorY);
 
@@ -678,6 +712,7 @@ export class FieldView {
     const scaleIn = balance.spawn.scaleInSeconds;
     const squashSeconds = balance.feel.squashSeconds;
     const squashDepth = 1 - balance.feel.squashScale;
+    const hue = Math.floor((this.clock / HUE_SECONDS) * HUE_STEPS) % HUE_STEPS;
     for (let slot = 0; slot < MAX_CRYSTALS; slot++) {
       const c = state.crystals[slot];
       const body = this.bodies[slot];
@@ -704,7 +739,20 @@ export class FieldView {
       const lifetime = CRYSTAL_KINDS[c.kind].lifetime;
       const left = lifetime - c.age;
       body.setAlpha(lifetime > 0 && left < 1 && Math.floor(left * 8) % 2 === 0 ? 0.25 : 1);
-      this.glows[slot].setScale(((c.radius * GLOW_SPREAD) / GLOW_SIZE) * grow * SPRITE_SCALE);
+
+      const def = CRYSTAL_KINDS[c.kind];
+      const glow = this.glows[slot];
+      // Each glow breathes on its own beat, so a field of crystals never pulses as one.
+      const speed = def.blastRadius > 0 ? GLOW_BREATH_SPEED_HOT : GLOW_BREATH_SPEED;
+      glow
+        .setScale(((c.radius * GLOW_SPREAD) / GLOW_SIZE) * grow * SPRITE_SCALE)
+        .setAlpha(GLOW_ALPHA + GLOW_BREATH * Math.sin(this.clock * speed + c.id));
+      if (def.shimmer) {
+        // Each one starts somewhere else on the wheel. A white hit flash is left alone.
+        const step = (hue + c.id * 17) % HUE_STEPS;
+        glow.setTint(HUE_GLOW[step]);
+        if (this.flash[slot] <= 0) body.setTint(HUE_BODY[step]);
+      }
     }
   }
 

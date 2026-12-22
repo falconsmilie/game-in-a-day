@@ -6,6 +6,7 @@ import { hasProgress } from '../rules/game';
 import { game, resetProgress } from '../store';
 import { fitScene } from '../view/display';
 import { css, fonts, palette } from '../view/palette';
+import { addBackdrop } from '../view/ui';
 
 /** "Reset progress" asks again, and the second click has to come within this long. */
 const CONFIRM_SECONDS = 4;
@@ -28,6 +29,7 @@ export class TitleScene extends Phaser.Scene {
     this.resetText = null;
     this.confirmLeft = 0;
     this.input.setDefaultCursor('default');
+    addBackdrop(this);
 
     this.add
       .text(width / 2, height / 2 - 60, 'PLINK, PLINK, BOOM', {

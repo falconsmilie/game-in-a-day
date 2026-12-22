@@ -4,6 +4,7 @@ import { formatNumber } from '../rules/format';
 import { game, resetProgress } from '../store';
 import { fitScene } from '../view/display';
 import { css, fonts, palette } from '../view/palette';
+import { addBackdrop } from '../view/ui';
 
 /** "New game" asks again, and the second click has to come within this long. */
 const CONFIRM_SECONDS = 4;
@@ -33,6 +34,7 @@ export class WinScene extends Phaser.Scene {
     const stats = game.stats;
     this.confirmLeft = 0;
     this.input.setDefaultCursor('default');
+    addBackdrop(this);
 
     this.add
       .text(width / 2, 130, 'THE CORE IS BROKEN', {

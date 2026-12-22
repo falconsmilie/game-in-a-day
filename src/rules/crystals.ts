@@ -16,6 +16,8 @@ export interface CrystalKind {
   lifetime: number;
   /** Deep Veins level that unlocks the kind. 0 = there from the start. */
   deepLevel: number;
+  /** View only: the colour drifts slowly round the hue wheel (SPEC section 7). */
+  shimmer: boolean;
 }
 
 /**
@@ -35,6 +37,7 @@ export const CRYSTAL_KINDS: readonly CrystalKind[] = [
     blastRadius: 0,
     lifetime: 0,
     deepLevel: 0,
+    shimmer: false,
   },
   {
     id: 'dense',
@@ -48,6 +51,7 @@ export const CRYSTAL_KINDS: readonly CrystalKind[] = [
     blastRadius: 0,
     lifetime: 0,
     deepLevel: 0,
+    shimmer: false,
   },
   {
     id: 'volatile',
@@ -61,6 +65,7 @@ export const CRYSTAL_KINDS: readonly CrystalKind[] = [
     blastRadius: 120,
     lifetime: 0,
     deepLevel: 0,
+    shimmer: false,
   },
   {
     // Never picked by weight: a spawn becomes Gilded on the Gilded Veins chance.
@@ -75,6 +80,7 @@ export const CRYSTAL_KINDS: readonly CrystalKind[] = [
     blastRadius: 0,
     lifetime: 4,
     deepLevel: 0,
+    shimmer: false,
   },
   {
     id: 'amethyst',
@@ -88,6 +94,7 @@ export const CRYSTAL_KINDS: readonly CrystalKind[] = [
     blastRadius: 0,
     lifetime: 0,
     deepLevel: 1,
+    shimmer: false,
   },
   {
     id: 'ruby',
@@ -101,6 +108,7 @@ export const CRYSTAL_KINDS: readonly CrystalKind[] = [
     blastRadius: 0,
     lifetime: 0,
     deepLevel: 2,
+    shimmer: false,
   },
   {
     id: 'prism',
@@ -114,6 +122,7 @@ export const CRYSTAL_KINDS: readonly CrystalKind[] = [
     blastRadius: 0,
     lifetime: 0,
     deepLevel: 3,
+    shimmer: true,
   },
   {
     // Never spawned by weight: Core Breaker puts one at the centre of every run.
@@ -128,6 +137,7 @@ export const CRYSTAL_KINDS: readonly CrystalKind[] = [
     blastRadius: 0,
     lifetime: 0,
     deepLevel: 0,
+    shimmer: false,
   },
 ];
 

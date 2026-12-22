@@ -202,7 +202,7 @@ _Agent fills this in, then stops._
 
 - [x] Draw at the window's size on High quality, 1280x720 on Low (SPEC section 3): a render scale from the window and the Quality setting, cameras zoomed so positions stay 1280x720, textures and text made at the larger size, pointer positions converted. Added from the Gate B question; done ahead of the Milestone 3 kickoff.
 - [x] Every row of the feel list in SPEC section 8, with the shared rules under it.
-- [ ] Final crystal textures, glow sprites and palette from SPEC section 7.
+- [x] Final crystal textures, glow sprites and palette from SPEC section 7.
 - [ ] Camera bloom with the WebGL guard, tied to the Quality setting.
 - [ ] Fonts through Fontsource. HUD, Results, Tree, Title, Win and pause screens laid out and styled.
 - [ ] Full ZzFX sound set, the combo pitch ramp, sound throttling, mute.
@@ -349,6 +349,10 @@ Never cut: the feel list for hit, shatter and collect; saving; the Core and the 
 | 2026-12-22 | M3: Core break. Every camera flashes white for 600 ms, the field shakes 14 px, 240 particles go out in one large blast and four smaller ones, and the field plays at 30% speed, easing back to full speed over the last 40% of the 1.5 s. The field is not dimmed as it is at time-up. Numbers are in `balance.feel` (SPEC 8 updated) | SPEC 6 makes the slow motion view only: the run has already ended, so only what is drawn is slowed. A dimmed field would shade the explosion |
 | 2026-12-22 | M3: the particle cap of 600 is split between three emitters: 400 shatter sparks, 60 sparkles, 140 for the Core explosion | One emitter can only have one speed and life range; the three effects need different ones. The split keeps the total at the SPEC 13 cap |
 | 2026-12-22 | M3: on the Tree, the bank counts toward its new value at 9 times the remaining gap per second (about a third of a second), and a light runs from each requirement, or from the hub, to the bought node in 220 ms | "A line of light runs to it, bank counts down" |
+| 2026-12-22 | M3: a crystal texture is a gradient-filled polygon whose one facet line splits it into a lit face and a shaded face, with a bright rim and a white sliver on its most lit corner. Extras come from the crystal table, not from kind names: a kind that blasts gets a hot centre, a kind with a lifetime gets a star, and the Core gets a bright heart | SPEC 7 asks for a polygon with one inner facet line; two faces make that line read as a cut. Reading the table keeps "a new crystal kind needs no scene change" true |
+| 2026-12-22 | M3: `shimmer` is a new view-only flag in the crystal table, set on the Prism. A shimmering crystal goes once round the hue wheel in 6 s, pale on the crystal (30% saturation) and stronger on its glow (70%), each one starting at a different hue | "White with a slow hue cycle" (SPEC 7). Pale keeps it reading as the white kind |
+| 2026-12-22 | M3: every glow breathes a little (alpha 0.36 to 0.56) on its own beat, faster on a kind that blasts. The cursor has a small glow of its own | A still field looked flat; a Volatile should look unstable; the cursor has to be easy to find in a busy field |
+| 2026-12-22 | M3: one backdrop texture, dark space that is a little lighter in the middle with 170 faint stars, is behind the Title, Run, Tree and Win screens. It is drawn at 1x, not at twice the size like the other textures; in the Run scene it reaches 24 px past each edge | "Dark space" (SPEC 7). Everything in it is soft, so the larger size would only cost memory. The overscan keeps a screen shake from showing a bare border |
 
 ## Questions for Shane
 

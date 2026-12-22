@@ -18,6 +18,7 @@ import { game, saveGame } from '../store';
 import { fitScene } from '../view/display';
 import { branchColors, css, fonts, palette } from '../view/palette';
 import { GLOW_SIZE, SPRITE_SCALE, TEX } from '../view/textures';
+import { addBackdrop } from '../view/ui';
 
 const NODE_RADIUS = 26;
 const CAPSTONE_RADIUS = 36;
@@ -111,6 +112,7 @@ export class TreeScene extends Phaser.Scene {
     this.shownBank = '';
     this.clock = 0;
     this.input.setDefaultCursor('default');
+    addBackdrop(this);
 
     this.add.rectangle(0, 0, width, TOP_STRIP, palette.hudStrip, 1).setOrigin(0);
     this.add.image(40, TOP_STRIP / 2, TEX.shard).setScale(1.7 * SPRITE_SCALE);

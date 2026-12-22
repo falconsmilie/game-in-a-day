@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
-import { CRYSTAL_KINDS, kindIndex } from '../rules/crystals';
-import { createRng, nextRange, type Rng } from '../rules/rng';
+import { balance } from '../rules/balance';
+import { CRYSTAL_KINDS, type CrystalKind, kindIndex } from '../rules/crystals';
+import { createRng, nextFloat, nextRange, type Rng } from '../rules/rng';
 import { palette } from './palette';
 
 /** Shape variants drawn per crystal kind. */
@@ -28,6 +29,8 @@ export const TEX = {
   glint: 'glint',
   /** A straight line of light, for drone shots. */
   beam: 'beam',
+  /** Dark space with faint stars, the size of the whole layout. Drawn at 1x, not TEXTURE_SCALE. */
+  backdrop: 'backdrop',
 } as const;
 
 /** Jagged lines of light for Chain Lightning arcs, stretched from the cursor to the target. */
@@ -46,6 +49,8 @@ export function boltTexture(variant: number): string {
 export const CORE_CRACKS = ['core-crack-1', 'core-crack-2', 'core-crack-3'] as const;
 const CRACK_LINES = 3;
 const CRACK_SEGMENTS = 6;
+
+const BACKDROP_STARS = 170;
 
 export function crystalTexture(kind: number, variant: number): string {
   return `crystal-${CRYSTAL_KINDS[kind].id}-${variant}`;
@@ -94,6 +99,110 @@ function crystalPoints(rng: Rng, radius: number, centre: number): Phaser.Math.Ve
   return points;
 }
 
+/** How far a set of points sits toward the top left: the smaller, the more lit it is. */
+function lightDistance(points: Phaser.Math.Vector2[]): number {
+  let sum = 0;
+  for (const p of points) sum += p.x + p.y;
+  return sum / points.length;
+}
+
+/**
+ * One crystal: a gradient-filled polygon split by one facet line into a lit face and a
+ * shaded face, with a bright rim and a glint on its most lit corner (SPEC section 7).
+ */
+function drawCrystal(
+  g: Phaser.GameObjects.Graphics,
+  def: CrystalKind,
+  points: Phaser.Math.Vector2[],
+  size: number,
+): void {
+  const centre = size / 2;
+  g.fillLinearGradient(0, 0, size, size, [
+    shade(def.color, 0.5),
+    { color: def.color, offset: 0.5 },
+    shade(def.color, -0.4),
+  ]);
+  g.fillPoints(points, true);
+
+  // The one inner facet line runs between two vertices that are not neighbours. The face
+  // nearer the light is brightened and the other is darkened.
+  const half = Math.floor(points.length / 2);
+  const faceA = points.slice(0, half + 1);
+  const faceB = [...points.slice(half), points[0]];
+  const aIsLit = lightDistance(faceA) < lightDistance(faceB);
+  g.fillStyle(0xffffff, 0.17);
+  g.fillPoints(aIsLit ? faceA : faceB, true);
+  g.fillStyle(palette.background, 0.24);
+  g.fillPoints(aIsLit ? faceB : faceA, true);
+
+  // A crystal that blasts has a hot centre.
+  if (def.blastRadius > 0) {
+    const hot = def.radius * 0.5;
+    g.fillRadialGradient(centre, centre, 0, hot, [
+      { color: 0xfff4c2, alpha: 0.95 },
+      { color: 0xffb347, alpha: 0.5, offset: 0.55 },
+      { color: def.color, alpha: 0 },
+    ]);
+    g.fillCircle(centre, centre, hot);
+  }
+  // The Core has a bright heart.
+  if (def.id === 'core') {
+    const heart = def.radius * 0.62;
+    g.fillRadialGradient(centre, centre, 0, heart, [
+      { color: 0xffffff, alpha: 0.9 },
+      { color: 0xffffff, alpha: 0.3, offset: 0.45 },
+      { color: def.color, alpha: 0 },
+    ]);
+    g.fillCircle(centre, centre, heart);
+  }
+
+  g.lineStyle(1.5, shade(def.color, 0.85), 0.8);
+  g.lineBetween(points[0].x, points[0].y, points[half].x, points[half].y);
+
+  // The glint: a sliver on the corner nearest the light.
+  let lit = 0;
+  for (let i = 1; i < points.length; i++) {
+    if (points[i].x + points[i].y < points[lit].x + points[lit].y) lit = i;
+  }
+  const corner = points[lit];
+  const before = points[(lit + points.length - 1) % points.length];
+  const after = points[(lit + 1) % points.length];
+  g.fillStyle(0xffffff, 0.5);
+  g.fillTriangle(
+    corner.x,
+    corner.y,
+    corner.x + (before.x - corner.x) * 0.38,
+    corner.y + (before.y - corner.y) * 0.38,
+    corner.x + (after.x - corner.x) * 0.38,
+    corner.y + (after.y - corner.y) * 0.38,
+  );
+
+  // A crystal that will not stay has a star on it, so it reads as treasure.
+  if (def.lifetime > 0) {
+    const star = def.radius * 0.42;
+    const sx = centre - def.radius * 0.18;
+    const sy = centre - def.radius * 0.18;
+    g.fillStyle(0xffffff, 0.92);
+    g.fillPoints(starPoints(sx, sy, star, star * 0.24), true);
+  }
+
+  g.lineStyle(2, shade(def.color, 0.8), 0.95);
+  g.strokePoints(points, true);
+}
+
+/** A four-point star centred on (x, y). */
+function starPoints(x: number, y: number, outer: number, inner: number): Phaser.Math.Vector2[] {
+  const points: Phaser.Math.Vector2[] = [];
+  for (let i = 0; i < 8; i++) {
+    const radius = i % 2 === 0 ? outer : inner;
+    const angle = (i * Math.PI) / 4 - Math.PI / 2;
+    points.push(
+      new Phaser.Math.Vector2(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius),
+    );
+  }
+  return points;
+}
+
 function drawCrystals(scene: Phaser.Scene): void {
   // A fixed seed: the same shapes on every boot, so screenshots are comparable.
   const rng = createRng(20261222);
@@ -101,55 +210,40 @@ function drawCrystals(scene: Phaser.Scene): void {
     const def = CRYSTAL_KINDS[kind];
     const radius = def.radius * CRYSTAL_OVERDRAW;
     const size = Math.ceil(radius * 2 + CRYSTAL_PAD * 2);
-    const centre = size / 2;
     for (let variant = 0; variant < CRYSTAL_VARIANTS; variant++) {
-      const points = crystalPoints(rng, radius, centre);
       const g = pen(scene);
-      g.fillLinearGradient(0, 0, size, size, [
-        shade(def.color, 0.55),
-        { color: def.color, offset: 0.45 },
-        shade(def.color, -0.45),
-      ]);
-      g.fillPoints(points, true);
-
-      // One inner facet line between two vertices that are not neighbours.
-      const from = points[0];
-      const to = points[Math.floor(points.length / 2)];
-      g.lineStyle(1.5, shade(def.color, 0.7), 0.55);
-      g.lineBetween(from.x, from.y, to.x, to.y);
-
-      g.lineStyle(2, shade(def.color, 0.75), 0.95);
-      g.strokePoints(points, true);
+      drawCrystal(g, def, crystalPoints(rng, radius, size / 2), size);
       bake(g, crystalTexture(kind, variant), size, size);
     }
   }
 }
 
+/** The soft glow every crystal sits on. White, so each sprite tints it. */
 function drawGlow(scene: Phaser.Scene): void {
   const size = GLOW_SIZE;
   const half = size / 2;
   const g = pen(scene);
   g.fillRadialGradient(half, half, 0, half, [
-    { color: 0xffffff, alpha: 0.85 },
-    { color: 0xffffff, alpha: 0.3, offset: 0.4 },
+    { color: 0xffffff, alpha: 0.9 },
+    { color: 0xffffff, alpha: 0.42, offset: 0.3 },
+    { color: 0xffffff, alpha: 0.12, offset: 0.65 },
     { color: 0xffffff, alpha: 0 },
   ]);
   g.fillCircle(half, half, half);
   bake(g, TEX.glow, size, size);
 }
 
+/** A shard piece: a small cut gem, lit from the top. */
 function drawShard(scene: Phaser.Scene): void {
   const g = pen(scene);
-  g.fillLinearGradient(0, 0, 0, 16, [0xffffff, palette.shards]);
-  g.fillPoints(
-    [
-      new Phaser.Math.Vector2(7, 0),
-      new Phaser.Math.Vector2(14, 8),
-      new Phaser.Math.Vector2(7, 16),
-      new Phaser.Math.Vector2(0, 8),
-    ],
-    true,
-  );
+  const top = new Phaser.Math.Vector2(7, 0);
+  const right = new Phaser.Math.Vector2(14, 8);
+  const bottom = new Phaser.Math.Vector2(7, 16);
+  const left = new Phaser.Math.Vector2(0, 8);
+  g.fillLinearGradient(0, 0, 0, 16, [0xffffff, palette.shards, shade(palette.shards, -0.35)]);
+  g.fillPoints([top, right, bottom, left], true);
+  g.fillStyle(0xffffff, 0.35);
+  g.fillPoints([top, left, bottom], true);
   bake(g, TEX.shard, 14, 16);
 }
 
@@ -165,19 +259,7 @@ function drawSpark(scene: Phaser.Scene): void {
 function drawGlint(scene: Phaser.Scene): void {
   const g = pen(scene);
   g.fillStyle(0xffffff, 1);
-  g.fillPoints(
-    [
-      new Phaser.Math.Vector2(8, 0),
-      new Phaser.Math.Vector2(9.8, 6.2),
-      new Phaser.Math.Vector2(16, 8),
-      new Phaser.Math.Vector2(9.8, 9.8),
-      new Phaser.Math.Vector2(8, 16),
-      new Phaser.Math.Vector2(6.2, 9.8),
-      new Phaser.Math.Vector2(0, 8),
-      new Phaser.Math.Vector2(6.2, 6.2),
-    ],
-    true,
-  );
+  g.fillPoints(starPoints(8, 8, 8, 2.4), true);
   bake(g, TEX.glint, 16, 16);
 }
 
@@ -195,21 +277,15 @@ function strokeLight(g: Phaser.GameObjects.Graphics, points: Phaser.Math.Vector2
 function drawBolts(scene: Phaser.Scene): void {
   const rng = createRng(320);
   const mid = BOLT_HEIGHT / 2;
+  const segment = BOLT_LENGTH / BOLT_SEGMENTS;
   for (let variant = 0; variant < BOLT_VARIANTS; variant++) {
     const points: Phaser.Math.Vector2[] = [];
     for (let i = 0; i <= BOLT_SEGMENTS; i++) {
       // Both ends sit on the middle line, so the bolt meets the cursor and the target.
       const end = i === 0 || i === BOLT_SEGMENTS;
-      const along = (BOLT_LENGTH * i) / BOLT_SEGMENTS;
-      const shift = end
-        ? 0
-        : nextRange(rng, -BOLT_LENGTH / BOLT_SEGMENTS / 3, BOLT_LENGTH / BOLT_SEGMENTS / 3);
-      points.push(
-        new Phaser.Math.Vector2(
-          along + shift,
-          mid + (end ? 0 : nextRange(rng, -BOLT_JITTER, BOLT_JITTER)),
-        ),
-      );
+      const shift = end ? 0 : nextRange(rng, -segment / 3, segment / 3);
+      const jitter = end ? 0 : nextRange(rng, -BOLT_JITTER, BOLT_JITTER);
+      points.push(new Phaser.Math.Vector2(segment * i + shift, mid + jitter));
     }
     const g = pen(scene);
     strokeLight(g, points);
@@ -229,7 +305,6 @@ function drawCoreCracks(scene: Phaser.Scene): void {
   const rng = createRng(75000);
   for (const key of CORE_CRACKS) {
     const g = pen(scene);
-    g.lineStyle(3, palette.background, 0.85);
     for (let line = 0; line < CRACK_LINES; line++) {
       const angle = nextRange(rng, 0, Phaser.Math.TAU);
       const points: Phaser.Math.Vector2[] = [];
@@ -240,10 +315,40 @@ function drawCoreCracks(scene: Phaser.Scene): void {
           new Phaser.Math.Vector2(centre + Math.cos(bend) * along, centre + Math.sin(bend) * along),
         );
       }
+      // A dark crack with a thin light edge, so it shows on the bright heart of the Core.
+      g.lineStyle(5, 0xffffff, 0.25);
+      g.strokePoints(points, false);
+      g.lineStyle(3, palette.background, 0.9);
       g.strokePoints(points, false);
     }
     bake(g, key, size, size);
   }
+}
+
+/**
+ * The background of every screen: dark space, a little lighter toward the middle, with
+ * faint stars. Everything in it is soft, so it is drawn at 1x to save texture memory.
+ */
+function drawBackdrop(scene: Phaser.Scene): void {
+  const { width, height } = balance.field;
+  const g = scene.make.graphics();
+  g.fillRadialGradient(width / 2, height * 0.55, 0, width * 0.62, [
+    0x151b40,
+    { color: 0x0f1330, offset: 0.5 },
+    palette.background,
+  ]);
+  g.fillRect(0, 0, width, height);
+  const rng = createRng(7);
+  for (let i = 0; i < BACKDROP_STARS; i++) {
+    const x = nextRange(rng, 0, width);
+    const y = nextRange(rng, 0, height);
+    // Mostly tiny and dim, with a few brighter ones.
+    const bright = nextFloat(rng) ** 3;
+    g.fillStyle(nextFloat(rng) < 0.3 ? palette.accent : palette.uiText, 0.12 + 0.4 * bright);
+    g.fillCircle(x, y, 0.6 + 0.9 * bright);
+  }
+  g.generateTexture(TEX.backdrop, width, height);
+  g.destroy();
 }
 
 /** Draws every texture the game uses. Called once, from the Boot scene. */
@@ -255,4 +360,5 @@ export function generateTextures(scene: Phaser.Scene): void {
   drawGlint(scene);
   drawBolts(scene);
   drawCoreCracks(scene);
+  drawBackdrop(scene);
 }

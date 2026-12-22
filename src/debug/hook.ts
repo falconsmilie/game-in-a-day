@@ -45,6 +45,12 @@ export interface DebugState {
   damageNumbers: number;
   /** Screen shakes started in this run. Stays at 0 with the Screen shake setting off. */
   shakes: number;
+  /** Loose shard pieces on the field. */
+  pieces: number;
+  /** True once the game has switched itself to Low quality in this visit. */
+  autoLow: boolean;
+  /** The notice under the HUD strip right now, or an empty string. */
+  notice: string;
   /** Where each crystal is, so a test can aim the pointer. */
   field: DebugCrystal[];
 }
@@ -59,6 +65,14 @@ export interface DebugHook {
   setTimeScale(scale: number): void;
   startRun(): void;
   endRun(): void;
+  /**
+   * Starts the worst-case scene of SPEC section 13: every upgrade at its maximum, 54
+   * crystals, 400 shard pieces and 600 particles, held until `worstCase(false)` or
+   * `startRun()`. Nothing from it is banked or saved.
+   */
+  worstCase(on?: boolean): void;
+  /** Turns the automatic switch to Low quality off or back on. */
+  setAutoQuality(on: boolean): void;
 }
 
 declare global {
@@ -69,6 +83,17 @@ declare global {
 
 /** Installs `window.__plinkplinkboom` (SPEC section 12) for tests and tuning. */
 export function installDebugHook(phaser: Phaser.Game): void {
+  // The smoke tests draw in software, far under 45 fps, and need Quality to stay put.
+  if (new URLSearchParams(window.location.search).get('autoquality') === 'off') {
+    session.autoQuality = false;
+  }
+
+  const startRun = (): void => {
+    // Starting Run from any scene restarts it; the overlay must not outlive the old run.
+    for (const key of ['Title', 'Results', 'Tree', 'Win', 'Pause']) phaser.scene.stop(key);
+    phaser.scene.start('Run');
+  };
+
   /** The Run scene while a run exists: running, or paused under the pause overlay. */
   const runScene = (): RunScene | null => {
     const scene = phaser.scene.getScene('Run') as RunScene | null;
@@ -129,6 +154,9 @@ export function installDebugHook(phaser: Phaser.Game): void {
         particles: view?.particles ?? 0,
         damageNumbers: view?.damageNumbers ?? 0,
         shakes: view?.shakes ?? 0,
+        pieces: state?.pieceCount ?? 0,
+        autoLow: session.autoLowDone,
+        notice: view?.notice ?? '',
         field,
       };
     },
@@ -154,13 +182,21 @@ export function installDebugHook(phaser: Phaser.Game): void {
     },
 
     startRun() {
-      // Starting Run from any scene restarts it; the overlay must not outlive the old run.
-      for (const key of ['Title', 'Results', 'Tree', 'Win', 'Pause']) phaser.scene.stop(key);
-      phaser.scene.start('Run');
+      session.worstCase = false;
+      startRun();
     },
 
     endRun() {
       runScene()?.endRun();
+    },
+
+    worstCase(on = true) {
+      session.worstCase = on;
+      startRun();
+    },
+
+    setAutoQuality(on) {
+      session.autoQuality = on;
     },
   };
 }

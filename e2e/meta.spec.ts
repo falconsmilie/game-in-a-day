@@ -26,7 +26,7 @@ async function waitForScene(page: Page, scene: string, timeout = 20_000): Promis
 }
 
 async function openTitle(page: Page): Promise<void> {
-  await page.goto('/?debug=1');
+  await page.goto('/?debug=1&autoquality=off');
   await waitForScene(page, 'Title');
 }
 

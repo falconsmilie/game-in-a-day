@@ -9,4 +9,10 @@ export const session = {
   timeScale: 1,
   /** Runs started this session, mixed into fresh seeds. */
   runsStarted: 0,
+  /** False holds the Quality setting where it is: the smoke tests draw in software. */
+  autoQuality: true,
+  /** Set once the game has switched itself to Low quality, so it does that only once. */
+  autoLowDone: false,
+  /** True while the debug hook's worst-case scene is on: the next run is that scene. */
+  worstCase: false,
 };

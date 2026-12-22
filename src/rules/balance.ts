@@ -134,6 +134,13 @@ export const balance = {
     /** A window this little past a step stays on that step. */
     tolerance: 0.08,
   },
+  /** The automatic switch to Low quality (SPEC section 13). The rules never read these. */
+  perf: {
+    /** The frame rate, averaged over each second, that counts as too slow. */
+    autoLowFps: 45,
+    /** How long it has to stay that slow before the game switches to Low. */
+    autoLowSeconds: 3,
+  },
   /** View-side feedback values. The rules never read these. */
   feel: {
     /** Screen shake, in game pixels. */

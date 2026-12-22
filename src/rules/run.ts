@@ -314,6 +314,29 @@ export function placeCrystal(state: RunState, kind: number, x: number, y: number
   return -1;
 }
 
+/**
+ * Puts one resting piece at an exact position, past its scatter, so the magnet rules apply
+ * at once. Returns false when every slot is taken. For tests and debug.
+ */
+export function placePiece(state: RunState, x: number, y: number, value: number): boolean {
+  const pieces = state.pieces;
+  for (let i = 0; i < MAX_PIECES; i++) {
+    const p = pieces[i];
+    if (p.active) continue;
+    p.active = true;
+    p.x = x;
+    p.y = y;
+    p.vx = 0;
+    p.vy = 0;
+    p.speed = 0;
+    p.value = value;
+    p.age = balance.shards.scatterSeconds;
+    state.pieceCount++;
+    return true;
+  }
+  return false;
+}
+
 function emit(
   state: RunState,
   type: EventType,

@@ -15,7 +15,8 @@
     "check": "npm run typecheck && npm run lint && npm run test",
     "sim": "tsx tools/sim.ts",
     "build": "tsc --noEmit && vite build",
-    "smoke": "npm run build && playwright test",
+    "smoke": "npm run build && playwright test --project=chromium",
+    "perf": "npm run build && playwright test --project=perf",
     "verify": "npm run check && npm run sim -- --assert && npm run build && npm run smoke"
   },
   "dependencies": {

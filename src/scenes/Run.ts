@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { chimeRate, shatterRate } from '../audio/pitch';
 import { playSound, resumeAudio, toggleMuted } from '../audio/sfx';
+import { holdWorstCase, worstCaseLevels } from '../debug/worstCase';
 import { balance } from '../rules/balance';
 import { CRYSTAL_KINDS, kindIndex } from '../rules/crystals';
 import { bankRun, type RunSummary } from '../rules/game';
@@ -16,7 +17,8 @@ import {
 import { deriveStats } from '../rules/stats';
 import { session } from '../session';
 import { game, saveGame } from '../store';
-import { fitScene, renderScale } from '../view/display';
+import { createFrameWatch, resetFrameWatch, watchFrame } from '../view/autoQuality';
+import { fitScene, renderScale, updateRenderScale } from '../view/display';
 import { showsDamageNumber } from '../view/feedback';
 import { coreCrackStage, FieldView } from '../view/fieldView';
 import { Hud } from '../view/hud';
@@ -31,6 +33,7 @@ const MIN_END_SECONDS = 0.35;
 const BACKDROP_OVERSCAN = 24;
 /** The slow motion of the Core explosion eases back to full speed over this last share of it. */
 const CORE_BREAK_EASE = 0.4;
+const AUTO_LOW_NOTICE = 'Quality set to Low to keep the game smooth. Press Esc to change it back.';
 const GILDED = kindIndex('gilded');
 const CORE = kindIndex('core');
 
@@ -55,6 +58,10 @@ export class RunScene extends Phaser.Scene {
   private shakes = 0;
   /** The bloom filters on the playfield camera, or null without WebGL. */
   private bloom: Phaser.Types.Actions.AddEffectBloomReturn | null = null;
+  /** Frame times of this run, for the automatic switch to Low quality. */
+  private readonly frameWatch = createFrameWatch();
+  /** True for the debug hook's worst-case scene, which is never banked or saved. */
+  private worstCase = false;
 
   constructor() {
     super('Run');
@@ -63,7 +70,9 @@ export class RunScene extends Phaser.Scene {
   create(): void {
     session.runsStarted++;
     const seed = session.seedOverride ?? (Date.now() ^ (session.runsStarted * 0x9e3779b1)) >>> 0;
-    this.state = createRun(seed, deriveStats(game.levels));
+    this.worstCase = session.worstCase;
+    this.state = createRun(seed, deriveStats(this.worstCase ? worstCaseLevels() : game.levels));
+    resetFrameWatch(this.frameWatch);
     this.endClock = 0;
     this.resultsShown = false;
     this.summary = null;
@@ -135,11 +144,17 @@ export class RunScene extends Phaser.Scene {
   }
 
   /** What is on screen right now that the rules do not know about, for the debug hook. */
-  getViewCounts(): { particles: number; damageNumbers: number; shakes: number } {
+  getViewCounts(): {
+    particles: number;
+    damageNumbers: number;
+    shakes: number;
+    notice: string;
+  } {
     return {
       particles: this.field.particleCount,
       damageNumbers: this.field.numberCount,
       shakes: this.shakes,
+      notice: this.hud.noticeText,
     };
   }
 
@@ -174,7 +189,24 @@ export class RunScene extends Phaser.Scene {
 
   /** Re-reads the balance table and the upgrade levels into the live run. */
   refreshStats(): void {
-    Object.assign(this.state.stats, deriveStats(game.levels));
+    const levels = this.worstCase ? worstCaseLevels() : game.levels;
+    Object.assign(this.state.stats, deriveStats(levels));
+  }
+
+  /**
+   * The automatic switch to Low quality (SPEC section 13): once per visit, when the frame
+   * rate has stayed too low, and never against a player who is already on Low.
+   */
+  private watchFrameRate(): void {
+    if (!session.autoQuality || session.autoLowDone || game.settings.quality === 'low') return;
+    // The loop's own delta is smoothed and capped; the raw one is what the player sees.
+    if (!watchFrame(this.frameWatch, this.game.loop.rawDelta / 1000)) return;
+    session.autoLowDone = true;
+    game.settings.quality = 'low';
+    saveGame();
+    // Low is drawn at 1280x720, so the canvas may change size here.
+    updateRenderScale(this.game);
+    this.hud.showNotice(AUTO_LOW_NOTICE);
   }
 
   /** Ends the run on the next frame, as if the timer had run out. */
@@ -205,7 +237,8 @@ export class RunScene extends Phaser.Scene {
   override update(_time: number, deltaMs: number): void {
     const state = this.state;
     const frame = Math.min(deltaMs / 1000, MAX_DT);
-    game.stats.playSeconds += frame;
+    if (!this.worstCase) game.stats.playSeconds += frame;
+    if (!state.ended) this.watchFrameRate();
 
     // The pause overlay can change these while this scene is paused.
     if (game.settings.muted !== this.shownMuted) {
@@ -228,6 +261,9 @@ export class RunScene extends Phaser.Scene {
       remaining -= dt;
       this.present(step(state, dt, this.pointerInput));
     }
+    // The worst-case scene is topped up after the rules have run, so the full load is what
+    // gets drawn. It also holds the timer up: that run never ends or reaches the bank.
+    if (this.worstCase) holdWorstCase(state, this.field);
 
     if (state.ended && !this.summary) {
       // Bank and save at once, so closing the tab on the Results screen loses nothing.

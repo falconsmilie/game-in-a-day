@@ -20,6 +20,8 @@ const BUTTON_GAP = 48;
 const COMBO_GROWTH = 0.32;
 /** And by this share more for a moment when the combo passes a multiple of 10. */
 const COMBO_PULSE = 0.28;
+/** A notice stays up this long, fading out over its last second. */
+const NOTICE_SECONDS = 8;
 /**
  * The combo text takes the next of these each time the combo passes a multiple of 10, and
  * stays on the last. The colours are the crystal colours of SPEC section 7.
@@ -59,6 +61,7 @@ export class Hud {
   private readonly coreTrack: Phaser.GameObjects.Rectangle;
   private readonly coreBar: Phaser.GameObjects.Rectangle;
   private readonly coreLabel: Phaser.GameObjects.Text;
+  private readonly notice: Phaser.GameObjects.Text;
 
   // Text is redrawn only when the shown value changes; a redraw uploads a texture.
   private shownShards = -1;
@@ -71,6 +74,8 @@ export class Hud {
   private shownTier = 0;
   /** 1 right after Overtime adds time, falling to 0. */
   private overtime = 0;
+  /** Seconds the notice has left on screen. */
+  private noticeLeft = 0;
   private clock = 0;
 
   constructor(scene: Phaser.Scene, layer: Phaser.GameObjects.Layer, actions: HudActions) {
@@ -127,7 +132,13 @@ export class Hud {
       .setOrigin(1, 0.5)
       .setVisible(false);
 
-    layer.add([this.coreTrack, this.coreBar, this.coreLabel]);
+    // Below the Core bar, so the two can show together.
+    this.notice = scene.add
+      .text(width / 2, hudHeight + 44, '', textStyle.label(18, palette.gold))
+      .setOrigin(0.5)
+      .setVisible(false);
+
+    layer.add([this.coreTrack, this.coreBar, this.coreLabel, this.notice]);
     layer.add(strip);
     layer.add([
       this.overtimeLabel,
@@ -176,6 +187,17 @@ export class Hud {
   /** Overtime added a second: a short note by the timer bar. */
   showOvertime(): void {
     this.overtime = 1;
+  }
+
+  /** Says something under the strip for a few seconds, such as a change of Quality. */
+  showNotice(message: string): void {
+    this.notice.setText(message).setAlpha(1).setVisible(true);
+    this.noticeLeft = NOTICE_SECONDS;
+  }
+
+  /** The notice on screen right now, or an empty string. */
+  get noticeText(): string {
+    return this.noticeLeft > 0 ? this.notice.text : '';
   }
 
   /** The combo passed a multiple of 10: the combo text pulses and takes the next tint. */
@@ -246,6 +268,10 @@ export class Hud {
     if (this.overtime > 0) {
       this.overtime = Math.max(0, this.overtime - dt);
       this.overtimeLabel.setAlpha(this.overtime);
+    }
+    if (this.noticeLeft > 0) {
+      this.noticeLeft = Math.max(0, this.noticeLeft - dt);
+      this.notice.setAlpha(Math.min(1, this.noticeLeft)).setVisible(this.noticeLeft > 0);
     }
     const warning = state.timeLeft <= balance.run.warningSeconds;
     if (warning !== this.shownWarning) {

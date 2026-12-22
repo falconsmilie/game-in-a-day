@@ -386,6 +386,20 @@ export class FieldView {
     this.sparks.explode(this.lowQuality ? Math.ceil(count / 2) : count, x, y);
   }
 
+  /**
+   * Fires every emitter up to its cap, or half of it on Low quality, so the particle
+   * budget of SPEC section 13 is in use. For the worst-case scene of the debug hook.
+   */
+  fillParticles(x: number, y: number): void {
+    const share = this.lowQuality ? 0.5 : 1;
+    const sparks = Math.floor(MAX_SPARKS * share) - this.sparks.getAliveParticleCount();
+    if (sparks > 0) this.sparks.explode(sparks, x, y);
+    const glints = Math.floor(MAX_GLINTS * share) - this.glints.getAliveParticleCount();
+    if (glints > 0) this.glints.explode(glints, x, y);
+    const boom = Math.floor(MAX_BOOM * share) - this.boom.getAliveParticleCount();
+    if (boom > 0) this.boom.explode(boom, x, y);
+  }
+
   /** A Gilded crystal appeared: a sparkle of small stars and a brief glow. */
   sparkle(x: number, y: number, color: number): void {
     const count = balance.feel.gildedSparkles;

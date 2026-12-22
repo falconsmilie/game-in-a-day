@@ -95,7 +95,7 @@ test('with no WebGL the game falls back to Canvas and runs with no bloom and no 
     };
     Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { value: blocked });
   });
-  await page.goto('/?debug=1');
+  await page.goto('/?debug=1&autoquality=off');
   await waitForScene(page, 'Title');
   await page.evaluate(() => window.__plinkplinkboom?.setSeed(11));
   expect((await getState(page)).renderer).toBe('canvas');
@@ -110,7 +110,7 @@ test('with no WebGL the game falls back to Canvas and runs with no bloom and no 
 
 test('on Low quality the game runs with no bloom and no errors', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('/?debug=1');
+  await page.goto('/?debug=1&autoquality=off');
   await waitForScene(page, 'Title');
   await page.evaluate(() => window.__plinkplinkboom?.setSeed(12));
 

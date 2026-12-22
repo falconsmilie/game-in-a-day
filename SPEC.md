@@ -293,12 +293,14 @@ Available in dev builds, and in production only with `?debug=1`.
 
 | Call | Does |
 |---|---|
-| `getState()` | Snapshot: scene, time left, run shards, bank, levels, crystals on field, combo, fps, renderer, render scale, quality, bloom, muted, audio (ready, sounds started), particles, damage numbers |
+| `getState()` | Snapshot: scene, time left, run shards, bank, levels, crystals on field, loose pieces, combo, fps, renderer, render scale, quality, bloom, muted, audio (ready, sounds started), particles, damage numbers, whether the game has switched itself to Low, the notice on screen |
 | `setSeed(n)` | Seeds the run generator |
 | `grant(n)` | Adds shards to the bank |
 | `setLevel(id, n)` | Sets an upgrade level |
 | `setTimeScale(x)` | Speeds up or slows down game time |
 | `startRun()`, `endRun()` | Scene control for tests |
+| `worstCase(on)` | Starts the worst-case scene of section 13 and holds it: every upgrade at its maximum, 54 crystals, 400 shard pieces, 600 particles. Nothing from it is banked or saved. `worstCase(false)` or `startRun()` leaves it |
+| `setAutoQuality(on)` | Turns the automatic switch to Low quality off or on. Opening the page with `?debug=1&autoquality=off` starts with it off, which is how the smoke tests hold High on a software renderer |
 
 The tuning panel (Tweakpane, dev builds only) has live sliders for the run rules and the feel values, and a "Copy as JSON" button so playtest feedback can be pasted back as numbers. It sits bottom left, folded to its title bar until clicked; the backquote key hides and shows it.
 
@@ -309,6 +311,8 @@ The tuning panel (Tweakpane, dev builds only) has live sliders for the run rules
 - Pool every repeated object. No allocations inside per-frame loops.
 - The 60 fps budget is for a 1280x720 canvas. High quality in a larger window draws up to four times as many pixels (section 3); Low quality and the automatic switch below are what protect a slow machine.
 - Low quality halves particle counts, turns bloom off and draws at 1280x720. If the average frame rate stays under 45 for 3 seconds, switch to Low once and say so on screen.
+- How the switch is measured: during a run, on High quality, the frame rate is averaged over each second; three seconds in a row under 45 switch the game to Low. One second at 45 or more starts the count again, and a frame longer than a second (a tab coming back) is ignored. The switch happens at most once per visit, the setting is saved, and a notice under the HUD strip says so for 8 seconds. A player who turns High back on in the pause overlay keeps it for that visit.
+- `npm run perf` times the worst-case scene (section 12) in four window and Quality settings. `PERF_GPU=1 npm run perf` does it on the machine's graphics card, not the software renderer.
 
 ## 14. Stretch, only after the final gate
 

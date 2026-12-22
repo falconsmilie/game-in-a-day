@@ -75,7 +75,7 @@ test.describe('in a 1920x1080 window', () => {
     page,
   }) => {
     const errors = watchErrors(page);
-    await page.goto('/?debug=1');
+    await page.goto('/?debug=1&autoquality=off');
     await waitForScene(page, 'Title');
     expect(await canvasSize(page)).toEqual({ width: 1920, height: 1080 });
     expect((await getState(page)).renderScale).toBe(1.5);
@@ -99,7 +99,7 @@ test.describe('in a 1920x1080 window', () => {
     page,
   }) => {
     const errors = watchErrors(page);
-    await page.goto('/?debug=1');
+    await page.goto('/?debug=1&autoquality=off');
     await waitForScene(page, 'Title');
     await page.evaluate(() => window.__plinkplinkboom?.setSeed(5));
     await clickGame(page, 640, 300);
@@ -136,7 +136,7 @@ test.describe('in a 1920x1080 window', () => {
 
   test('the Tree is drawn at 1920x1080 and a node can be bought', async ({ page }) => {
     const errors = watchErrors(page);
-    await page.goto('/?debug=1');
+    await page.goto('/?debug=1&autoquality=off');
     await waitForScene(page, 'Title');
     await page.evaluate(() => window.__plinkplinkboom?.grant(5000));
     await clickGame(page, 640, 300);
@@ -155,7 +155,7 @@ test.describe('in a 1920x1080 window', () => {
 
 test('resizing the window changes the size the game is drawn at', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('/?debug=1');
+  await page.goto('/?debug=1&autoquality=off');
   await waitForScene(page, 'Title');
   expect(await canvasSize(page)).toEqual({ width: 1280, height: 720 });
   await page.evaluate(() => window.__plinkplinkboom?.grant(5000));

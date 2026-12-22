@@ -26,7 +26,7 @@ async function waitForScene(page: Page, scene: string): Promise<void> {
 
 /** Loads the build with the debug hook, fixes the seed and clicks through to a first run. */
 async function startRun(page: Page, seed: number): Promise<void> {
-  await page.goto('/?debug=1');
+  await page.goto('/?debug=1&autoquality=off');
   await waitForScene(page, 'Title');
   await page.evaluate((s) => window.__plinkplinkboom?.setSeed(s), seed);
   await page.mouse.click(640, 360);
@@ -112,7 +112,7 @@ test('boots, plays 10 seconds with a scripted pointer and earns shards', async (
 
 test('a late-game run stays inside the particle and damage-number caps', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('/?debug=1');
+  await page.goto('/?debug=1&autoquality=off');
   await waitForScene(page, 'Title');
 
   // Every upgrade at its maximum, without Core Breaker: the busiest field the game has.
@@ -227,7 +227,7 @@ test('the fonts are self-hosted and loaded before the Title screen is drawn', as
   const errors = watchErrors(page);
   const requests: string[] = [];
   page.on('request', (request) => requests.push(request.url()));
-  await page.goto('/?debug=1');
+  await page.goto('/?debug=1&autoquality=off');
   await waitForScene(page, 'Title');
 
   const loaded = await page.evaluate(() =>

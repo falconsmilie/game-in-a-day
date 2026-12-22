@@ -1,6 +1,6 @@
 import type { ZzfxParams } from 'zzfx';
 import { balance } from '../rules/balance';
-import { session } from '../session';
+import { game, saveGame } from '../store';
 
 export type SoundName = 'hit' | 'shatter' | 'collect';
 
@@ -81,7 +81,7 @@ export function resumeAudio(): void {
 }
 
 export function playSound(name: SoundName): void {
-  if (!zzfx || session.muted) return;
+  if (!zzfx || game.settings.muted) return;
   const buffer = samples[name];
   if (!buffer) return;
   const def = SOUNDS[name];
@@ -92,7 +92,9 @@ export function playSound(name: SoundName): void {
   zzfx.playSamples(buffer, def.volume, 1 + (Math.random() * 2 - 1) * def.pitchSpread);
 }
 
+/** Flips the saved mute setting and returns the new value. */
 export function toggleMuted(): boolean {
-  session.muted = !session.muted;
-  return session.muted;
+  game.settings.muted = !game.settings.muted;
+  saveGame();
+  return game.settings.muted;
 }

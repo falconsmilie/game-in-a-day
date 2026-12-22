@@ -13,6 +13,7 @@ import {
 } from '../rules/run';
 import { baseStats } from '../rules/stats';
 import { session } from '../session';
+import { game } from '../store';
 import { FieldView } from '../view/fieldView';
 import { Hud } from '../view/hud';
 import { palette } from '../view/palette';
@@ -65,7 +66,7 @@ export class RunScene extends Phaser.Scene {
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.onPointerDown, this);
     this.input.setDefaultCursor('crosshair');
 
-    this.hud.setMuted(session.muted);
+    this.hud.setMuted(game.settings.muted);
     const keyDown = Phaser.Input.Keyboard.Events.KEY_DOWN;
     this.input.keyboard?.on(`${keyDown}M`, this.onMuteKey, this);
   }

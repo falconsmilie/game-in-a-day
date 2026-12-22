@@ -3,6 +3,7 @@ import { installDebugHook } from './debug/hook';
 import { BootScene } from './scenes/Boot';
 import { ResultsScene } from './scenes/Results';
 import { RunScene } from './scenes/Run';
+import { TreeScene } from './scenes/Tree';
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -15,7 +16,7 @@ const game = new Phaser.Game({
     width: 1280,
     height: 720,
   },
-  scene: [BootScene, RunScene, ResultsScene],
+  scene: [BootScene, RunScene, ResultsScene, TreeScene],
 });
 
 // The debug hook is always on in dev, and in a production build only with ?debug=1.

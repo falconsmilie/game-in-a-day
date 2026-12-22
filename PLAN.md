@@ -106,7 +106,7 @@ _Agent fills this in, then stops._
 - [x] Game state, `save.ts` with validation, and "Reset progress".
 - [x] `upgrades.ts` with all 20 upgrades and Core Breaker, `cost()`, requirements and tree positions. `stats.ts` deriving player stats from levels. Unit tests for costs and for every derived stat.
 - [x] Every upgrade effect in `run.ts`: crit, Chain Lightning, Shockwave, Volatile Seeds, Giant Pulse, Gilded crystals and Overtime, Drones, Deep Veins kinds, Shard Value and Rich Veins, Momentum, Extra Time, Dense Field, Magnet. One unit test per effect.
-- [ ] Tree scene per SPEC section 5: layout from data, four node states, tooltips, buy, hold to repeat, "Go again".
+- [x] Tree scene per SPEC section 5: layout from data, four node states, tooltips, buy, hold to repeat, "Go again".
 - [ ] Title scene, the Results to Tree to Run flow, and the pause overlay with settings.
 - [ ] The Core per SPEC section 6, and the Win scene with "New game" and "Keep playing".
 - [ ] `tools/sim.ts`: a bot that steers toward the densest cluster, a greedy buyer, a table of shards and purchases per run, runs to win, and `--assert` for the targets in SPEC section 10. Include weak and strong bot settings.

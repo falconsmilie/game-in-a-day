@@ -7,6 +7,18 @@ export const palette = {
   uiText: 0xe8ecff,
   warning: 0xff5a5a,
   blast: 0xff8a3d,
+  gold: 0xffd34d,
+  panel: 0x161a36,
+  locked: 0x59608a,
+};
+
+/** One colour per Tree branch, taken from the crystal colours of SPEC section 7. */
+export const branchColors = {
+  force: 0xff6b4a,
+  reach: 0x7df9ff,
+  fortune: 0xffd34d,
+  time: 0xb57bff,
+  capstone: 0xe8ecff,
 };
 
 /** 0xRRGGBB to the '#rrggbb' string Text styles want. */

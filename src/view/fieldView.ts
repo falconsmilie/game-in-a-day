@@ -106,6 +106,9 @@ export class FieldView {
   /** Seconds of white flash and of squash left, per crystal slot. */
   private readonly flash = new Float32Array(MAX_CRYSTALS);
   private readonly squash = new Float32Array(MAX_CRYSTALS);
+  /** The scale each crystal and its glow were last given, so a crystal at rest is left alone. */
+  private readonly bodyScale = new Float64Array(MAX_CRYSTALS);
+  private readonly glowScale = new Float64Array(MAX_CRYSTALS);
 
   private readonly sparks: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly glints: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -129,6 +132,12 @@ export class FieldView {
   private nextFlare = 0;
 
   private readonly numbers: Phaser.GameObjects.BitmapText[] = [];
+  /**
+   * Each number sits in a container, and the container is what moves, grows and fades. A
+   * BitmapText measures its text again whenever its own scale changes, building new arrays
+   * each time: 13 kB a frame with 40 numbers popping (the Milestone 4 allocation profile).
+   */
+  private readonly numberBoxes: Phaser.GameObjects.Container[] = [];
   /** Seconds a number has been up; its life is 0 while it is free. */
   private readonly numberAge = new Float32Array(NUMBER_POOL);
   private readonly numberLife = new Float32Array(NUMBER_POOL);
@@ -220,13 +229,13 @@ export class FieldView {
       );
     }
     for (let i = 0; i < NUMBER_POOL; i++) {
-      this.numbers.push(
-        scene.add
-          .bitmapText(0, 0, NUMBER_FONT, '', numberSize(NUMBER_PX))
-          .setOrigin(0.5)
-          .setLetterSpacing(NUMBER_SPACING)
-          .setDepth(DEPTH.number)
-          .setVisible(false),
+      const text = scene.add
+        .bitmapText(0, 0, NUMBER_FONT, '', numberSize(NUMBER_PX))
+        .setOrigin(0.5)
+        .setLetterSpacing(NUMBER_SPACING);
+      this.numbers.push(text);
+      this.numberBoxes.push(
+        scene.add.container(0, 0, text).setDepth(DEPTH.number).setVisible(false),
       );
     }
     for (const key of CORE_CRACKS) {
@@ -306,7 +315,7 @@ export class FieldView {
     layer.add(this.rings);
     layer.add(this.bolts);
     layer.add(this.flares);
-    layer.add(this.numbers);
+    layer.add(this.numberBoxes);
     layer.add(this.drones);
     layer.add(this.cracks);
     layer.add([this.sparks, this.glints, this.boom]);
@@ -351,6 +360,8 @@ export class FieldView {
       .setVisible(true);
     this.flash[slot] = 0;
     this.squash[slot] = 0;
+    this.bodyScale[slot] = 0;
+    this.glowScale[slot] = 0;
     this.glows[slot].setPosition(x, y).setTint(def.color).setScale(0).setVisible(true);
   }
 
@@ -449,10 +460,8 @@ export class FieldView {
     this.numberCrit[pick] = crit ? 1 : 0;
     this.numbers[pick]
       .setFont(crit ? NUMBER_FONT_GOLD : NUMBER_FONT, numberSize(crit ? NUMBER_CRIT_PX : NUMBER_PX))
-      .setText(formatDamage(damage))
-      .setPosition(this.numberX[pick], y)
-      .setAlpha(1)
-      .setVisible(true);
+      .setText(formatDamage(damage));
+    this.numberBoxes[pick].setPosition(this.numberX[pick], y).setAlpha(1).setVisible(true);
   }
 
   /** Shows every crystal already on the field, for the start of a run. */
@@ -681,16 +690,16 @@ export class FieldView {
       if (life <= 0) continue;
       this.numberAge[i] += dt;
       const t = this.numberAge[i] / life;
-      const text = this.numbers[i];
+      const box = this.numberBoxes[i];
       if (t >= 1) {
         this.numberLife[i] = 0;
-        text.setVisible(false);
+        box.setVisible(false);
         continue;
       }
       const eased = 1 - (1 - t) * (1 - t);
       // Pops in a little too large, settles, then fades over the last third.
       const pop = t < 0.2 ? 0.7 + 2.5 * t : Math.max(1, 1.2 - (t - 0.2) * 2);
-      text
+      box
         .setPosition(
           this.numberX[i] + this.numberDrift[i] * t,
           this.numberY[i] - NUMBER_RISE * eased,
@@ -748,7 +757,11 @@ export class FieldView {
         // Down to the squash scale at the midpoint, then back to full size.
         squash = 1 - squashDepth * Math.sin((Math.PI * this.squash[slot]) / squashSeconds);
       }
-      body.setScale(grow * squash * SPRITE_SCALE);
+      const bodyScale = grow * squash * SPRITE_SCALE;
+      if (bodyScale !== this.bodyScale[slot]) {
+        this.bodyScale[slot] = bodyScale;
+        body.setScale(bodyScale);
+      }
       // A crystal with a lifetime blinks through its last second.
       const lifetime = CRYSTAL_KINDS[c.kind].lifetime;
       const left = lifetime - c.age;
@@ -758,9 +771,12 @@ export class FieldView {
       const glow = this.glows[slot];
       // Each glow breathes on its own beat, so a field of crystals never pulses as one.
       const speed = def.blastRadius > 0 ? GLOW_BREATH_SPEED_HOT : GLOW_BREATH_SPEED;
-      glow
-        .setScale(((c.radius * GLOW_SPREAD) / GLOW_SIZE) * grow * SPRITE_SCALE)
-        .setAlpha(GLOW_ALPHA + GLOW_BREATH * Math.sin(this.clock * speed + c.id));
+      const glowScale = ((c.radius * GLOW_SPREAD) / GLOW_SIZE) * grow * SPRITE_SCALE;
+      if (glowScale !== this.glowScale[slot]) {
+        this.glowScale[slot] = glowScale;
+        glow.setScale(glowScale);
+      }
+      glow.setAlpha(GLOW_ALPHA + GLOW_BREATH * Math.sin(this.clock * speed + c.id));
       if (def.shimmer) {
         // Each one starts somewhere else on the wheel. A white hit flash is left alone.
         const step = (hue + c.id * 17) % HUE_STEPS;

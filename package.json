@@ -17,6 +17,7 @@
     "build": "tsc --noEmit && vite build",
     "smoke": "npm run build && playwright test --project=chromium",
     "perf": "npm run build && playwright test --project=perf",
+    "profile": "node tools/alloc-profile.mjs",
     "verify": "npm run check && npm run sim -- --assert && npm run build && npm run smoke"
   },
   "dependencies": {

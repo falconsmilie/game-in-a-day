@@ -120,7 +120,7 @@ test('boots, plays 10 seconds with a scripted pointer and earns shards', async (
     // No Web Audio in this browser: the run above went through without it.
     expect(state.audio).toEqual({ ready: false, played: 0 });
   }
-  await page.screenshot({ path: shot('m3-run-early') });
+  await page.screenshot({ path: shot('m4-run-early') });
   expect(errors).toEqual([]);
 });
 
@@ -156,7 +156,7 @@ test('a late-game run stays inside the particle and damage-number caps', async (
     if (played >= LATE_PLAY_SECONDS) break;
     if (!pictured && played >= LATE_PLAY_SECONDS / 2) {
       pictured = true;
-      await page.screenshot({ path: shot('m3-run-late') });
+      await page.screenshot({ path: shot('m4-run-late') });
     }
     if (!isOnCrystal(state, target)) {
       const next = nearestLightCrystal(state, target);
@@ -187,7 +187,7 @@ test('a late-game run stays inside the particle and damage-number caps', async (
   const point = await toPage(page, chain.x, chain.y);
   await page.mouse.move(point.x, point.y);
   await page.waitForTimeout(400);
-  await page.screenshot({ path: shot('m3-tree-late') });
+  await page.screenshot({ path: shot('m4-tree-late') });
   expect(errors).toEqual([]);
 });
 
@@ -205,7 +205,7 @@ test('time-up opens Results, then Space twice goes through the Tree to a new run
   expect(ended.ended).toBe(true);
   expect(ended.timeLeft).toBe(0);
   await page.waitForTimeout(1300);
-  await page.screenshot({ path: shot('m3-results') });
+  await page.screenshot({ path: shot('m4-results') });
 
   const pressed = Date.now();
   await page.keyboard.press('Space');
@@ -266,7 +266,7 @@ test('the debug hook is absent from a production page without ?debug=1', async (
   await expect(page.locator('canvas')).toBeVisible();
   await page.waitForTimeout(500);
   expect(await page.evaluate(() => typeof window.__plinkplinkboom)).toBe('undefined');
-  await page.screenshot({ path: shot('m3-title') });
+  await page.screenshot({ path: shot('m4-title') });
 
   // The game still starts and runs without the hook.
   await page.mouse.click(640, 360);

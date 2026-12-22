@@ -105,7 +105,7 @@ test('with no WebGL the game falls back to Canvas and runs with no bloom and no 
   const state = await getState(page);
   expect(state.renderer).toBe('canvas');
   expect(state.bloom).toBe(false);
-  await page.screenshot({ path: shot('m3-canvas-fallback') });
+  await page.screenshot({ path: shot('m4-canvas-fallback') });
   expect(errors).toEqual([]);
 });
 
@@ -135,6 +135,6 @@ test('on Low quality the game runs with no bloom and no errors', async ({ page }
   expect(state.quality).toBe('low');
   expect(state.bloom).toBe(false);
   expect(state.renderScale).toBe(1);
-  await page.screenshot({ path: shot('m3-low-quality') });
+  await page.screenshot({ path: shot('m4-low-quality') });
   expect(errors).toEqual([]);
 });

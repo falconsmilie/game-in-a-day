@@ -92,7 +92,7 @@ test.describe('in a 1920x1080 window', () => {
       expect(c.y).toBeLessThanOrEqual(720);
     }
     await shatterACommon(page);
-    await page.screenshot({ path: shot('m3-run-1080p') });
+    await page.screenshot({ path: shot('m4-run-1080p') });
     expect(errors).toEqual([]);
   });
 
@@ -115,7 +115,7 @@ test.describe('in a 1920x1080 window', () => {
     await waitForCanvasWidth(page, 1280);
     expect(await canvasSize(page)).toEqual({ width: 1280, height: 720 });
     expect((await getState(page)).renderScale).toBe(1);
-    await page.screenshot({ path: shot('m3-pause-low') });
+    await page.screenshot({ path: shot('m4-pause-low') });
 
     // Play on Low: the canvas is stretched now, and the pointer must still be right.
     await page.keyboard.press('Escape');
@@ -149,7 +149,7 @@ test.describe('in a 1920x1080 window', () => {
     expect(state.levels.wide).toBe(1);
     expect(state.bank).toBe(5000 - cost('wide', 0));
     await page.waitForTimeout(300);
-    await page.screenshot({ path: shot('m3-tree-1080p') });
+    await page.screenshot({ path: shot('m4-tree-1080p') });
     expect(errors).toEqual([]);
   });
 });

@@ -343,7 +343,7 @@ _Agent fills this in, then stops._
 - [x] Check that nothing allocates in the hot paths. Fix what the profile shows.
 - [x] Run the smoke tests in Chromium, Firefox and WebKit. Check touch input.
 - [x] Production build with a relative base path so `dist/` works from a subfolder. Confirm the tuning panel is not in the bundle.
-- [ ] `README.md`: how to play, how to run, how to build, how to host `dist/` on a static host.
+- [x] `README.md`: how to play, how to run, how to build, how to host `dist/` on a static host.
 - [ ] Report the bundle size.
 
 ### Acceptance criteria
@@ -502,6 +502,8 @@ Never cut: the feel list for hit, shatter and collect; saving; the Core and the 
 | 2026-12-22 | M4: `e2e/subfolder.spec.ts` serves the build under `/games/plink/` and fails every request outside that folder, in all three engines. The page boots, the fonts load, a run starts and the ZzFX chunk is fetched on demand | `vite.config.ts` has had `base: './'` since Milestone 1, but nothing proved it. Serving the same files under a second address would prove nothing either: a path from the site root would still find its file. Refusing everything outside the folder is what makes one absolute path break the test |
 | 2026-12-22 | M4: `npm run bundle` (`tools/bundle-report.mjs`) lists every file of `dist/` with its size and gzipped size, and fails when the build holds Tweakpane code (the library's name, its `tp-` CSS classes, the panel's "Copy as JSON"), when `index.html` points at a path from the site root, or when it fetches from another host. `verify` runs it after `build` | The acceptance criterion "the production bundle contains no Tweakpane code" becomes a check that runs before every gate, and the bundle size a number that is printed, not copied from Vite's output by hand |
 | 2026-12-22 | M4: `verify` is now `check`, `sim -- --assert`, `build`, `bundle`, `smoke`. `perf` and `profile` are separate commands and not part of it | They measure and print; they decide nothing, and the frame-time run on the graphics card opens a window |
+| 2026-12-22 | M4: `README.md` covers how to play, run, build and host, the commands, and where things are. The hosting part names kinds of host but no account, address or deploy command | Shipping is Shane's call. The file says what a static host needs (the contents of `dist/`, served over http, `index.html` not cached for long) and leaves the choice of host open |
+| 2026-12-22 | M4: the smoke tests save their screenshots as `m4-*.png`. I deleted the `m3-*.png` files in `artifacts/` | As at Milestone 3: this milestone's test runs had overwritten them with pictures of the tuned game under Milestone 3 names. `artifacts/` is not in git; `npm run smoke` on `m3-feel-look` makes the originals again |
 
 ## Questions for Shane
 

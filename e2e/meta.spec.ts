@@ -92,7 +92,7 @@ test('buying Extra Time on the Tree costs shards and makes the next run longer',
   expect(bought.levels.time).toBe(1);
   expect(bought.bank).toBe(bank - cost('time', 0));
   await page.waitForTimeout(300);
-  await page.screenshot({ path: shot('m3-tree') });
+  await page.screenshot({ path: shot('m4-tree') });
 
   // The stat change: a run is now 50 s, not 45 s.
   await page.keyboard.press('Space');
@@ -180,7 +180,7 @@ test('Esc pauses the run and Esc resumes it', async ({ page }) => {
   expect(paused).toBeGreaterThan(40);
   await page.waitForTimeout(700);
   expect((await getState(page)).timeLeft).toBe(paused);
-  await page.screenshot({ path: shot('m3-pause') });
+  await page.screenshot({ path: shot('m4-pause') });
 
   await page.keyboard.press('Escape');
   await waitForScene(page, 'Run');
@@ -324,7 +324,7 @@ test('a forced Core break reaches the Win screen', async ({ page }) => {
   expect(core).toMatchObject({ x: 640, y: 400, hp: 50000 });
   await moveGame(page, 640, 400);
   await page.waitForTimeout(600);
-  await page.screenshot({ path: shot('m3-core') });
+  await page.screenshot({ path: shot('m4-core') });
 
   await page.evaluate(() => window.__plinkplinkboom?.setTimeScale(12));
   await page.waitForFunction(() => window.__plinkplinkboom?.getState().ended === true, null, {
@@ -344,7 +344,7 @@ test('a forced Core break reaches the Win screen', async ({ page }) => {
   expect(mostParticles).toBeLessThanOrEqual(600);
   await waitForScene(page, 'Win', 20_000);
   await page.waitForTimeout(300);
-  await page.screenshot({ path: shot('m3-win') });
+  await page.screenshot({ path: shot('m4-win') });
   expect((await readSave(page))?.stats.won).toBe(true);
 
   // "Keep playing" goes back to the Tree with everything still owned.

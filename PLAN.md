@@ -9,7 +9,7 @@ Four milestones, each on its own branch, each ending at a gate where Shane plays
 | 1 | Scaffold and core toy | `m1-core-toy` | Accepted |
 | 2 | Meta loop and content | `m2-meta-content` | Accepted |
 | 3 | Feel and look | `m3-feel-look` | Accepted |
-| 4 | Balance, performance, ship | `m4-ship` | In progress |
+| 4 | Balance, performance, ship | `m4-ship` | At gate |
 
 States: Not started, In progress, At gate, Changes requested, Accepted.
 
@@ -344,7 +344,7 @@ _Agent fills this in, then stops._
 - [x] Run the smoke tests in Chromium, Firefox and WebKit. Check touch input.
 - [x] Production build with a relative base path so `dist/` works from a subfolder. Confirm the tuning panel is not in the bundle.
 - [x] `README.md`: how to play, how to run, how to build, how to host `dist/` on a static host.
-- [ ] Report the bundle size.
+- [x] Report the bundle size.
 
 ### Acceptance criteria
 
@@ -361,11 +361,87 @@ _Agent fills this in, then stops._
 
 _Agent fills this in, then stops._
 
+- Built:
+  - All seven tasks. The game is tuned, measured and packaged; nothing is deployed.
+  - Balance: every SPEC 10 target passes in the simulation, and `verify` now fails if one stops passing.
+  - Performance: a worst-case scene in the debug hook, `npm run perf` to time it, `npm run profile` to see what allocates, two fixes from that profile, and the automatic switch to Low quality with its notice.
+  - Browsers: `npm run smoke` runs in Chromium, Firefox and WebKit, with touch tests.
+  - Shipping: the build is proven to run from a subfolder and to hold no Tweakpane code, `npm run bundle` reports its size, and `README.md` says how to play, run, build and host.
+- How to run, for the playthrough:
+  - `npm run build`, then `npx vite preview`, and open http://localhost:4173. Use "Reset progress" on the Title screen for a fresh save: a save from before this milestone still loads, but it was earned at the old prices.
+  - `dist/` is ready to host as it is. `README.md`, "Host it", has the steps. I have not published anything.
+  - The tests need `npx playwright install firefox webkit` once on a new machine. Nothing new is in `package.json`.
 - Final balance (runs to win for weak, typical and strong bots):
+  - **Weak 21, typical 18, strong 16 or 17**, as medians of 12 playthroughs each (ranges 21 to 23, 17 to 18, 16 to 17). At Gate C they were 20, 16 and 15, with three targets missed.
+  - Every SPEC 10 target, 12 playthroughs per bot (the default 5 give the same verdicts):
+
+    | Target | Measured |
+    |---|---|
+    | Shards from the first run: 30 to 45 | mean 41.4, range 32 to 47 (was 64) |
+    | Upgrades affordable after the first run: 1 or 2 | 2 in every playthrough: Pulse Power and Wide Pulse (was 3 or 4) |
+    | Runs to win, typical: 15 to 20 | 18 |
+    | Runs to win, weak: at most 24 | 21 |
+    | Runs to win, strong: at least 12 | 16 or 17 |
+    | Runs with nothing affordable: 0 | 0, and no run spent saving for Core Breaker |
+    | Late-game shatter rate: 10 to 13 per second | 11.4 (was 21.8) |
+    | Field never empty for more than 1 s | longest 0.03 s over 669 runs |
+
+  - A typical playthrough is 18 runs and 19 minutes of run time, so 20 to 30 minutes with the Tree screens (pillar 4).
+  - What changed, with the reason for each, is the table in SPEC section 10. In short: Common HP 2 to 3, Dense shards 6 to 4, field cap 14 to 12, Dense Field spawn rate x1.2 to x1.08 per level, every cost growth factor lower, Quick Pulse base cost 20 to 25, Core Breaker 600,000 to 300,000, Core HP 75,000 to 50,000.
+  - **The zero-upgrade run is slower than the one Gate A accepted.** A Common takes three pulses (1.2 s), not two. After the first level of Pulse Power it takes two again, and after the second, one. This was the only way I found to bring the first run under 45 shards: every starting crystal paid about the same per pulse, and a lower combo step or a sparser field only got it to 53 to 57. It is the change most worth your judgement in the playthrough.
+  - **The numbers are tuned to bots, not to people.** The three bots are the Milestone 2 guesses at a weak, a typical and a strong player, unchanged. If your own first run on a fresh save scores far outside 30 to 45 shards, tell me the score: the bots are then what is wrong, and the numbers want another pass.
 - Performance (worst-case frame times, bundle size):
+  - Worst case: `window.__plinkplinkboom.worstCase()` holds 54 crystals, 400 shard pieces and 600 particles with every upgrade at its maximum. `npm run perf` times it for 8 s per setting; the test checks the load was really there (54 crystals, 380 or more pieces, 560 or more particles on High).
+  - On this machine's integrated graphics (AMD Radeon 880M, 165 Hz display, Chromium, `PERF_GPU=1 npm run perf`):
+
+    | Window | Quality | Canvas | Mean frame | 95th percentile | Longest | Frames per second |
+    |---|---|---|---|---|---|---|
+    | 1280x720 | High | 1280x720 | 6.1 ms | 6.2 ms | 24.1 ms | 164 |
+    | 1280x720 | Low | 1280x720 | 6.1 ms | 6.3 ms | 7.0 ms | 165 |
+    | 1920x1080 | High | 1920x1080 | 6.1 ms | 6.2 ms | 6.4 ms | 165 |
+    | 1920x1080 | Low | 1280x720 | 6.1 ms | 6.3 ms | 6.5 ms | 165 |
+
+    6.1 ms is the display's refresh interval: the worst case holds 165 frames a second there, against a budget of 60. With the frame cap lifted (`PERF_UNCAPPED=1`) the mean was 0.9 ms at 1280x720 High and 1.8 ms at 1920x1080 High, which is mostly the main thread's share of a frame.
+  - On the software renderer the tests use (SwiftShader, no graphics card): 64.3 ms mean at 1280x720 High, 48.2 ms Low; 129.1 ms at 1920x1080 High, 51.3 ms Low. That is 15 and 21 frames a second at 1280x720. A machine like that is what the switch to Low is for, and Low does not reach 60 there.
+  - Automatic switch to Low: three seconds in a row under 45 frames a second during a run switch the game to Low, save it and show a notice for 8 s. Once per visit. Unit tests cover the rule; a smoke test shows it happen in the real build in a 1920x1080 window, and shows that a player who turns High back on keeps it. Screenshot: `artifacts/m4-auto-low.png`.
+  - Allocations (`PERF_GPU=1 npm run profile`, worst case, per frame): 120.9 kB before, 104.5 kB after two fixes. Of that, Phaser's renderer is 99.8 kB, the view 2.1 kB, the rules 285 B, the scenes 127 B. No function of the game makes an object, an array or a closure per frame or per step; what is left in the game's own code is the browser boxing fractional numbers. The two fixes: damage numbers no longer make Phaser measure their text every frame (13.2 kB a frame), and a crystal at rest is not given the same scale again.
+  - Bundle (`npm run bundle`): 12 files, 1,764 kB on disk. One script of 1,628 kB (438 kB gzipped), nearly all Phaser; a 1.6 kB ZzFX chunk; 0.9 kB of CSS; 68 kB of woff2 fonts and 64 kB of woff fallbacks a current browser never fetches. A browser downloads about 508 kB. No Tweakpane code, checked on every `verify`.
 - Browser results:
-- `npm run verify` result:
+  - `npm run smoke`: 78 of 84 tests pass and 6 are skipped, in 6.5 minutes, with no console or page error in any engine.
+  - Per engine, 28 tests: Chromium 28 pass. Firefox 25 pass, 3 skipped. WebKit 25 pass, 3 skipped. The 3 skipped are the same in both: the two tests of the switch to Low, which need a renderer known to be slow, and the dragged-finger test, which needs Chromium's DevTools protocol to send a touch that moves.
+  - All three draw with WebGL and bloom. The Canvas fallback test and the Low quality test pass in all three.
+  - Touch, in a context with a touch screen: tap to start, a tap parks the pulse on a crystal until it shatters, the pause button and Resume, and buying on the Tree pass in all three engines. A dragged finger moves the pulse and does not scroll the page (Chromium).
+  - Served from `/games/plink/` with every request outside that folder refused: passes in all three.
+  - Found and fixed by the other engines: a console error in Firefox when the page reloads during an audio resume, an AudioContext that Phaser made and never used, and a 404 for `favicon.ico` in a real browser window.
+- `npm run verify` result: passes (exit code 0), run on the commit before this report.
+  - check: `tsc --noEmit` clean, Biome clean over 72 files, 303 of 303 unit tests pass in 15 files (293 in 14 at Gate C).
+  - sim: `--assert: every target met.`
+  - build and bundle: as above.
+  - smoke: as above. Screenshots are in `artifacts/` as `m4-*.png`, with Firefox's and WebKit's in `artifacts/firefox/` and `artifacts/webkit/`.
+- Acceptance criteria:
+  - `npm run verify` passes in all three browser engines, with `sim -- --assert`: yes.
+  - `dist/` runs when served from a subfolder: yes, `e2e/subfolder.spec.ts`.
+  - The production bundle contains no Tweakpane code: yes, `npm run bundle`.
 - Known issues:
+  - **The first run is slower than at Gate A, and the balance is tuned to bots.** Both are described under "Final balance".
+  - **Late in the game the field is nearly empty.** A maxed player shatters crystals as fast as they appear, so the screen shows a handful at a time (`artifacts/m4-run-late.png` has six), where the field cap says 52. This was true before, at twice the spawn rate; the 10 to 13 per second target halved what appears. Dense Field's "+5 field cap" does little by then.
+  - The strong bot wins only one or two runs before the typical one, because both end up limited by the spawn rate, not by skill.
+  - Income still jumps when Ruby crystals arrive: 96k on run 15, 332k on run 16 for the typical bot. Gate B's note about this stands.
+  - The typical bot's first shatter comes at 1.4 to 1.9 s on average, because it sometimes opens on a Dense. On a Common it is 1.2 s. Pillar 1 asks for 2 seconds.
+  - Frame times on real hardware come from one machine. Its integrated graphics are recent; an older laptop will be slower, and I have not measured one.
+  - Phaser allocates about 100 kB per frame in the worst case. I saw no cost from it in the frame times, and I cannot change it from the game's side.
+  - The switch to Low is once per visit, not once ever: a player on a slow machine who turns High back on is switched again on their next visit.
+  - Playwright's WebKit build for Windows has no Web Audio, so sound is untested in WebKit, and Safari itself is untested. Touch is tested by emulation; the game has not been played on a phone or a tablet.
+  - Still true from Gate C: late in the game the combo never drops; a win skips the Results screen; the game pauses when the window loses focus; Tree node marks are two letters; the tooltip covers neighbouring nodes; nothing has been heard or judged by eye by me.
+  - The debug hook and the worst-case scene are in the production bundle, switched on only by `?debug=1`. That was already so for the hook.
+  - `AGENTS.md` does not list the commands this milestone added (`bundle`, `perf`, `profile`) or its new files: `src/view/autoQuality.ts`, `src/debug/worstCase.ts`, `tools/alloc-profile.mjs`, `tools/bundle-report.mjs`, `e2e/perf.spec.ts`, `e2e/quality.spec.ts`, `e2e/touch.spec.ts`, `e2e/subfolder.spec.ts`, `e2e/shots.ts`. `README.md` has the commands. I left `AGENTS.md` alone.
+  - `uv.lock` is still in the folder, untracked and untouched.
+- Worth looking at in the playthrough:
+  - The first run on a fresh save: your shard count, and whether three pulses on a Common feels like waiting.
+  - Runs 2 to 5: whether the first purchases are felt. Pulse Power 1 takes a Common back to two pulses.
+  - The late game: whether a field that is cleared as it fills still feels like a payoff.
+  - How many runs you take to win, and the time on the Win screen, against 15 to 20 runs and 20 to 30 minutes.
+  - The Core: it has 50,000 HP now and Core Breaker costs 300,000.
 
 ---
 

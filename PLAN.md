@@ -207,7 +207,7 @@ _Agent fills this in, then stops._
 - [x] Fonts through Fontsource. HUD, Results, Tree, Title, Win and pause screens laid out and styled.
 - [x] Full ZzFX sound set, the combo pitch ramp, sound throttling, mute.
 - [x] Screen shake setting. Compact number formatting everywhere.
-- [ ] Feel values added to the tuning panel: shake sizes, particle counts, flash and squash timings, ring timings, volumes.
+- [x] Feel values added to the tuning panel: shake sizes, particle counts, flash and squash timings, ring timings, volumes.
 - [ ] Screenshots of Title, an early run, a late run, Tree and Win saved to `artifacts/` by the smoke tests.
 
 ### Acceptance criteria
@@ -368,6 +368,8 @@ Never cut: the feel list for hit, shatter and collect; saving; the Core and the 
 | 2026-12-22 | M3: the debug hook's `getState()` also reports `quality`, `bloom`, `muted`, `audio` (ready, sounds started), `particles` and `damageNumbers` | So the smoke tests can check the bloom guard, the mute setting and that sound really plays in the built game |
 | 2026-12-22 | M3: every screen shake goes through one function in the Run scene, which checks the Screen shake setting: shatter, Volatile blast, Core crack and Core break. The debug hook counts shakes, and a smoke test checks the count stops with the setting off. The node shake on a refused purchase is not a screen shake and is not affected | "Screen shake respects the setting" (SPEC 8). One function is how the next shake that gets added is covered too |
 | 2026-12-22 | M3: number audit. Every shard count, cost, crystal count, combo count and run count on screen goes through `formatNumber`, damage numbers through `formatDamage`, and the time to win through the new `formatClock` (12:34, or 1:02:03 from one hour). Left as they are: percentages, upgrade levels, the combo multiplier (two decimals, at most x4.50) and the effect sizes in tooltips, which never reach 1,000 | "Compact number formatting everywhere". The Win screen built its own clock; it is in `src/rules/format.ts` now, with a unit test |
+| 2026-12-22 | M3: the tuning panel has a slider for every value in `balance.feel`, 47 sliders in 11 folders: shake, particles, flash and squash, rings and arcs, damage numbers, bloom, Core break, and sound (master volume, the pitch ramp and one volume per sound). "Copy as JSON" now copies the whole of `feel` with the run values, in the shape of `balance`; a unit test checks that shape | Gate C asks whether anything is too loud, too busy or too shaky, and each of those now has a number Shane can move and send back |
+| 2026-12-22 | M3: the tuning panel moved from the top right to the bottom left, starts folded to its title bar, grows upward and scrolls. The backquote key hides and shows it (SPEC 12 updated) | Top right is where the mute and pause buttons and "CORE BEST" are. The bottom left of every screen has no control; on the Title and Win screens the folded bar covers the key hint, which is what the backquote key is for |
 
 ## Questions for Shane
 

@@ -283,7 +283,7 @@ Available in dev builds, and in production only with `?debug=1`.
 | `setTimeScale(x)` | Speeds up or slows down game time |
 | `startRun()`, `endRun()` | Scene control for tests |
 
-The tuning panel (Tweakpane, dev builds only) has live sliders for the run rules and the feel values, and a "Copy as JSON" button so playtest feedback can be pasted back as numbers.
+The tuning panel (Tweakpane, dev builds only) has live sliders for the run rules and the feel values, and a "Copy as JSON" button so playtest feedback can be pasted back as numbers. It sits bottom left, folded to its title bar until clicked; the backquote key hides and shows it.
 
 ## 13. Performance budget
 

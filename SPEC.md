@@ -1,0 +1,286 @@
+# Shardfall: game spec
+
+"Shardfall" is a working title. This file is the design source of truth. If code and spec disagree, fix the code, or change the spec in the same commit and record why in the Decision log in `PLAN.md`.
+
+Every number in this file is a starting value and lives in `src/rules/balance.ts`. Milestone 4 retunes them.
+
+## 1. The game in brief
+
+Shardfall is a short incremental arcade game for desktop browsers. Your cursor emits a damage pulse. You sweep it through a field of crystals for 45 seconds, collect the shards they drop, spend the shards on a skill tree, and go again. The game ends when you are strong enough to break the Core inside a single run.
+
+Design pillars, in priority order:
+
+1. **Instant.** No tutorial. The first crystal shatters within 2 seconds of the first run. Restarting takes under 2 seconds.
+2. **Every action answers back.** Each hit, shatter, pickup and purchase has visible and audible feedback (section 8).
+3. **Every run ends with something to buy.** No run ends without an affordable upgrade, except while saving for the Core.
+4. **Finite.** A full playthrough takes 15 to 20 runs and 20 to 30 minutes.
+5. **Runs anywhere.** 60 fps at 1280x720 on integrated graphics.
+
+Not in this game: accounts, leaderboards, monetisation, localisation, a mobile-first layout.
+
+## 2. Screens and flow
+
+```
+Title -> Run -> Results -> Tree -> Run -> ... -> Win
+```
+
+| Screen | Purpose | Primary action (Space or Enter) |
+|---|---|---|
+| Title | Name, "Click to start" (this click also unlocks audio), "Reset progress" if a save exists | Start the first run, or go to Tree if a save exists |
+| Run | The 45-second arcade loop | None; Esc pauses |
+| Results | Overlay on the frozen field: shards earned (count-up of at most 1.2 s, any input skips it), crystals shattered, best combo, "new best" flag | Go to Tree |
+| Tree | Spend shards | "Go again" starts a run |
+| Win | Shown when the Core breaks: time to win, runs, total shards, best combo | "New game" (confirm, wipes the save) or "Keep playing" |
+
+Pause overlay (Esc, or the tab losing focus): Resume, Mute, Quality (High or Low), Screen shake (On or Off), Reset progress (confirm).
+
+## 3. Canvas and input
+
+- Logical size 1280x720, scaled to fit the window and centred, keeping the aspect ratio.
+- The top 80 px is the HUD strip. The playfield is the remaining 1280x640, with crystals kept 40 px inside its edges.
+- Input is the pointer position only (mouse move, or touch drag). The pulse centre follows the pointer exactly, with no smoothing. There is no click-to-attack.
+- Keys: Space or Enter for the primary action, Esc to pause, M to mute.
+
+## 4. Run rules
+
+### 4.1 Pulse
+
+- The pulse fires automatically every **0.40 s**.
+- It deals **1 damage** to every crystal whose circle overlaps the pulse circle (distance between centres <= pulse radius + crystal radius).
+- Base pulse radius is **70 px**.
+- Crit is rolled per crystal per hit. Base chance 0%, base multiplier x2.
+- Hit damage = pulse damage x (2 if the pulse is giant) x (crit multiplier if it crits).
+
+### 4.2 Crystals
+
+| Kind | HP | Shards | Spawn weight | Radius | Notes |
+|---|---|---|---|---|---|
+| Common | 2 | 1 | 70 | 16 px | |
+| Dense | 14 | 6 | 20 | 24 px | |
+| Volatile | 6 | 2 | 10 | 18 px | On shatter, deals 3 x pulse damage to crystals within 120 px |
+| Gilded | 10 | 30 | see Gilded Veins | 20 px | Lives 4 s, blinks in its last second, then vanishes with no drop |
+| Amethyst | 60 | 30 | 14 | 30 px | Unlocked by Deep Veins 1 |
+| Ruby | 400 | 240 | 10 | 36 px | Unlocked by Deep Veins 2 |
+| Prism | 2,500 | 1,800 | 7 | 44 px | Unlocked by Deep Veins 3 |
+| Core | 75,000 | none | none | 110 px | See section 6 |
+
+### 4.3 Spawning
+
+- The run starts with the field filled to its cap.
+- Field cap is **14** crystals. While below the cap, crystals spawn at **3 per second**.
+- While the field is below half its cap, the spawn rate doubles. The field should never sit empty for more than a second.
+- Each spawn picks a kind by weight among unlocked kinds. Before that, it rolls the gilded chance; on success the spawn is a Gilded crystal.
+- Position is uniform random in the playfield, at least (radius A + radius B + 8 px) from every other crystal. Try 8 positions, then skip this spawn.
+- A crystal scales in over 150 ms and can be damaged immediately.
+
+### 4.4 Shattering, blasts and cascades
+
+- A crystal shatters when its HP reaches 0. Each crystal shatters at most once.
+- Volatile blasts and Shockwave damage (section 5) cannot crit and can shatter other crystals, which can trigger more blasts. Process cascades through a queue inside the same simulation step, not by recursion.
+
+### 4.5 Shards and collection
+
+- A shattered crystal drops its shard value as pieces: `clamp(ceil(log2(value + 1)), 1, 6)` pieces, each carrying an equal share.
+- The value of a drop is fixed at shatter time: crystal shards x shard value multiplier x combo multiplier.
+- Pieces scatter for 0.25 s, then rest. A piece within the **magnet radius (120 px)** of the cursor accelerates toward it (up to 1,400 px/s) and is collected within 24 px.
+- Collected value is added to the run total at once.
+- At time-up, every loose piece flies to the shard counter and counts at **50%**.
+- Keep fractions internally. Floor for display, and floor when the run total is added to the bank.
+
+### 4.6 Combo
+
+- Each shatter adds 1 to the combo.
+- The combo resets to 0 when no crystal has shattered for **1.5 s**.
+- Combo multiplier = 1 + 0.05 x combo, capped at **x2**.
+
+### 4.7 Timer
+
+- A run lasts **45 s**. The timer starts when the run scene is ready, and pauses with the game.
+- The last 5 seconds show a warning state. The final second of game time plays at half speed.
+- At time-up the pulse stops, loose shards are swept up, and Results opens.
+
+## 5. Upgrades
+
+Cost of the next level = `round(base x growth ^ levelsOwned)`.
+
+A node is locked until its requirement is met. All effects are per level.
+
+### Force
+
+| id | Name | Max | Base | Growth | Effect per level | Requires |
+|---|---|---|---|---|---|---|
+| power | Pulse Power | 10 | 12 | 1.9 | +1 pulse damage | none |
+| quick | Quick Pulse | 8 | 20 | 2.2 | Pulse interval x0.9 | power 1 |
+| flaw | Critical Flaw | 5 | 400 | 2.5 | +6% crit chance | power 3 |
+| fracture | Fracture | 5 | 1,000 | 2.6 | +0.5 crit multiplier | flaw 1 |
+| overcharge | Overcharge | 5 | 5,000 | 3.4 | Pulse damage x1.5 | power 6 |
+
+Pulse damage = (1 + power) x 1.5 ^ overcharge.
+
+### Reach
+
+| id | Name | Max | Base | Growth | Effect per level | Requires |
+|---|---|---|---|---|---|---|
+| wide | Wide Pulse | 8 | 15 | 2.0 | +12% of base pulse radius | none |
+| chain | Chain Lightning | 5 | 750 | 2.8 | +1 arc | wide 2 |
+| shock | Shockwave | 5 | 1,500 | 3.0 | A shattered crystal deals +10% of its max HP to crystals within 110 px | wide 4 |
+| seeds | Volatile Seeds | 3 | 6,000 | 4.0 | +100% Volatile spawn weight, +50% blast damage | shock 1 |
+| giant | Giant Pulse | 3 | 10,000 | 4.0 | Every 5th, 4th, then 3rd pulse is giant: x1.5 radius, x2 damage | wide 6 |
+
+Chain Lightning: after a pulse that hit at least one crystal, arcs strike the nearest crystals outside the pulse radius and within 320 px of the cursor, one arc per level. Each arc deals 50% of that pulse's damage and rolls crit separately.
+
+### Fortune
+
+| id | Name | Max | Base | Growth | Effect per level | Requires |
+|---|---|---|---|---|---|---|
+| value | Shard Value | 10 | 25 | 2.0 | +20% shard value | none |
+| magnet | Magnet | 5 | 60 | 2.5 | +40% of base magnet radius | none |
+| gilded | Gilded Veins | 5 | 500 | 2.8 | +1.5% of spawns are Gilded | value 2 |
+| momentum | Momentum | 5 | 600 | 2.8 | +0.3 s combo window, +0.5 combo cap | value 3 |
+| rich | Rich Veins | 5 | 7,500 | 3.7 | Shard value x1.4 | value 6 |
+
+Shard value multiplier = (1 + 0.2 x value) x 1.4 ^ rich.
+
+### Time
+
+| id | Name | Max | Base | Growth | Effect per level | Requires |
+|---|---|---|---|---|---|---|
+| time | Extra Time | 6 | 40 | 2.5 | +5 s run length | none |
+| dense | Dense Field | 8 | 30 | 2.2 | +5 field cap, spawn rate x1.2 | none |
+| drones | Drones | 4 | 2,000 | 3.2 | +1 drone | dense 2 |
+| deep | Deep Veins | 3 | 1,200 | 18 | Unlocks Amethyst, then Ruby, then Prism | dense 3 |
+| overtime | Overtime | 3 | 4,000 | 4.0 | Each Gilded shatter adds 1 s, up to 3 s per level per run | time 3 |
+
+Drones orbit the cursor at 90 px. Every 0.8 s each drone hits the crystal nearest the cursor within 260 px for 50% of pulse damage, with its own crit roll.
+
+### Capstone
+
+| id | Name | Max | Cost | Effect | Requires |
+|---|---|---|---|---|---|
+| core | Core Breaker | 1 | 600,000 | The Core appears in every run | overcharge 1 and deep 2 |
+
+Totals: 20 upgrades with 111 levels, plus the capstone.
+
+### Tree screen
+
+- A hub in the centre with four branches: Force up-left, Reach up-right, Fortune down-left, Time down-right. Lines follow the Requires column; nodes with no requirement connect to the hub.
+- Node positions are data in the upgrade table, not layout code.
+- A node shows an icon glyph, level pips, and one of four states: locked (dim, shows its requirement), available, affordable (glows), maxed.
+- Hover or tap shows a tooltip: name, current effect, next effect, cost.
+- Click buys one level. Holding the button repeats the purchase after 300 ms.
+- The bank is shown at the top. "Go again" sits bottom-right.
+
+## 6. The Core
+
+- Once Core Breaker is owned, the Core sits at the centre of the playfield from the start of every run. Other crystals do not spawn within 150 px of it.
+- Pulses, arcs and drones damage it. Volatile blasts and Shockwave do not.
+- Its HP resets every run. The best attempt (percent of HP removed) is saved and shown on the Tree screen.
+- A Core HP bar sits under the HUD strip. The Core shows cracks at 75%, 50% and 25%.
+- Other crystals keep spawning and paying out, so a failed attempt still earns shards.
+- When the Core breaks: a large explosion, 1.5 s of slow motion, then the Win screen.
+
+## 7. Look
+
+- **Mood:** dark space with neon crystals. No image assets: every texture is drawn in code at boot.
+- **Crystals:** irregular convex polygons with 5 to 8 vertices and one inner facet line, three shape variants per kind. Each sits on a soft additive glow sprite drawn from a pre-rendered radial gradient.
+- **Bloom:** one camera-level bloom pass, WebGL only, off in Low quality.
+- **Type:** Rajdhani for headings and labels, JetBrains Mono for numbers. Both self-hosted through Fontsource.
+- **Numbers:** compact format. 999 stays "999", 1,234 becomes "1.23k", 1,234,567 becomes "1.23M".
+
+| Use | Colour |
+|---|---|
+| Background | `#0b0d1a` |
+| Cursor, pulse ring, accent | `#7df9ff` |
+| Common | `#5ad1ff` |
+| Dense | `#4f7cff` |
+| Volatile | `#ff6b4a` |
+| Gilded | `#ffd34d` |
+| Amethyst | `#b57bff` |
+| Ruby | `#ff4d7a` |
+| Prism | white with a slow hue cycle |
+| Shards | `#a8fff0` |
+| UI text | `#e8ecff` |
+| Warning | `#ff5a5a` |
+
+HUD strip, left to right: shards this run (large), combo multiplier (centre, grows with the combo), mute and pause. A full-width timer bar drains along the bottom edge of the strip.
+
+## 8. Feel list
+
+Each event needs every item in its row. This list is the acceptance checklist for milestone 3.
+
+| Event | Visual | Audio |
+|---|---|---|
+| Pulse fires | Ring expands from the cursor to the pulse radius and fades in 180 ms | Soft tick only when it hits nothing |
+| Hit | Crystal flashes white for 60 ms and squashes to 90% then back | Short click |
+| Crit | Larger floating damage number in gold | Higher click |
+| Shatter | Burst of 8 to 14 particles in the crystal's colour, pieces fly out, screen shake of 2 px | Glass crack; pitch rises one semitone per 5 combo, up to 12 |
+| Volatile blast | Expanding orange ring to 120 px, shake of 5 px | Low thump |
+| Chain arc | Jagged line from the cursor to the target for 80 ms | Zap |
+| Shard collected | Piece streaks into the cursor, counter ticks up and pops | Soft blip |
+| Combo passes each 10 | Combo text pulses and changes tint | Rising chime |
+| Gilded spawns | Sparkle and a brief glow | Bright ping |
+| 5 s left | Timer bar turns warning red and pulses | Tick each second |
+| Time-up | Loose shards sweep to the counter, field dims | Descending sweep |
+| Purchase | Node pops, a line of light runs to it, bank counts down | Confirm tone |
+| Cannot afford | Node shakes | Dull thud |
+| Core hit | Core flashes, cracks grow at thresholds | Deep knock |
+| Core breaks | Full-screen flash, 200+ particles, slow motion | Long shatter |
+
+Rules for all feedback: at most one shatter sound per 40 ms; screen shake respects the setting; damage numbers show only for crits and for hits of 10% or more of a crystal's max HP.
+
+## 9. Audio
+
+- Procedural sound effects with ZzFX. No audio files, no music in the base scope.
+- Master volume 0.5. The mute setting persists.
+- Audio starts after the first click on the Title screen.
+
+## 10. Balance targets
+
+| Target | Value |
+|---|---|
+| Shards from the first run | 30 to 45 |
+| Upgrades affordable after the first run | 1 or 2 |
+| Runs to win, typical player | 15 to 20 |
+| Runs to win, weak and strong players | at most 24, at least 12 |
+| Runs with nothing affordable | 0, except up to 2 while saving for Core Breaker |
+| Late-game shatter rate | 10 to 13 per second |
+| Field empty for longer than | never more than 1 s |
+
+The starting numbers above were checked against a rough throughput model, not the real rules. In that model a typical player wins on run 16, a weak one on run 21 and a strong one on run 14. Treat that as a starting point only. `tools/sim.ts` runs the real rules and is the tuning tool.
+
+Tuning levers, in the order to reach for them: cost growth factors, Core cost and HP, spawn rate and field cap, crystal HP and shard values, effect sizes.
+
+## 11. Save data
+
+- One save in `localStorage` under `shardfall.save.v1`.
+- Contents: version, bank, upgrade levels, stats (runs, total shards, best combo, best run, Core best percent, play seconds, won), settings (muted, quality, shake).
+- Save after every purchase and at the end of every run.
+- A missing, corrupt or unknown-version save starts a fresh game without an error.
+
+## 12. Debug hook and tuning panel
+
+Available in dev builds, and in production only with `?debug=1`.
+
+`window.__shardfall` exposes:
+
+| Call | Does |
+|---|---|
+| `getState()` | Snapshot: scene, time left, run shards, bank, levels, crystals on field, combo, fps |
+| `setSeed(n)` | Seeds the run generator |
+| `grant(n)` | Adds shards to the bank |
+| `setLevel(id, n)` | Sets an upgrade level |
+| `setTimeScale(x)` | Speeds up or slows down game time |
+| `startRun()`, `endRun()` | Scene control for tests |
+
+The tuning panel (Tweakpane, dev builds only) has live sliders for the run rules and the feel values, and a "Copy as JSON" button so playtest feedback can be pasted back as numbers.
+
+## 13. Performance budget
+
+- 60 fps with the worst-case field: 54 crystals, 400 shard pieces, 600 particles.
+- Hard caps: 400 shard pieces (overflow is banked at once), 600 particles, 40 damage numbers.
+- Pool every repeated object. No allocations inside per-frame loops.
+- Low quality halves particle counts and turns bloom off. If the average frame rate stays under 45 for 3 seconds, switch to Low once and say so on screen.
+
+## 14. Stretch, only after the final gate
+
+New Game+ with a harder Core, a daily seed, speedrun splits on the Win screen.

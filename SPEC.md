@@ -128,7 +128,11 @@ Pulse damage = (1 + power) x 1.5 ^ overcharge.
 | seeds | Volatile Seeds | 3 | 6,000 | 4.0 | +100% Volatile spawn weight, +50% blast damage | shock 1 |
 | giant | Giant Pulse | 3 | 10,000 | 4.0 | Every 5th, 4th, then 3rd pulse is giant: x1.5 radius, x2 damage | wide 6 |
 
-Chain Lightning: after a pulse that hit at least one crystal, arcs strike the nearest crystals outside the pulse radius and within 320 px of the cursor, one arc per level. Each arc deals 50% of that pulse's damage and rolls crit separately.
+Chain Lightning: after a pulse that hit at least one crystal, arcs strike the nearest crystals outside the pulse radius and within 320 px of the cursor, one arc per level. Each arc deals 50% of that pulse's damage (so twice as much after a giant pulse) and rolls crit separately. "Outside the pulse radius" means a crystal that pulse did not hit, and each arc strikes a different crystal.
+
+Arcs and drones measure "nearest" from the cursor to the crystal's edge. A crystal is in range when its circle overlaps the range circle, the same test as the pulse.
+
+Shockwave uses the same overlap test at 110 px, cannot crit, and adds up per level (+10% of max HP each). Volatile Seeds adds up too: weight x(1 + level), blast damage x(1 + 0.5 x level).
 
 ### Fortune
 
@@ -152,7 +156,9 @@ Shard value multiplier = (1 + 0.2 x value) x 1.4 ^ rich.
 | deep | Deep Veins | 3 | 1,200 | 18 | Unlocks Amethyst, then Ruby, then Prism | dense 3 |
 | overtime | Overtime | 3 | 4,000 | 4.0 | Each Gilded shatter adds 1 s, up to 3 s per level per run | time 3 |
 
-Drones orbit the cursor at 90 px. Every 0.8 s each drone hits the crystal nearest the cursor within 260 px for 50% of pulse damage, with its own crit roll.
+Drones orbit the cursor at 90 px. Every 0.8 s each drone hits the crystal nearest the cursor within 260 px for 50% of pulse damage, with its own crit roll. The drones take turns: with N drones, one fires every 0.8 / N s. A drone with nothing in range skips its shot.
+
+Overtime adds its second at the moment of the shatter, so a Gilded shatter on the last step of a run keeps the run going.
 
 ### Capstone
 

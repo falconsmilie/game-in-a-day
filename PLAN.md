@@ -105,7 +105,7 @@ _Agent fills this in, then stops._
 
 - [x] Game state, `save.ts` with validation, and "Reset progress".
 - [x] `upgrades.ts` with all 20 upgrades and Core Breaker, `cost()`, requirements and tree positions. `stats.ts` deriving player stats from levels. Unit tests for costs and for every derived stat.
-- [ ] Every upgrade effect in `run.ts`: crit, Chain Lightning, Shockwave, Volatile Seeds, Giant Pulse, Gilded crystals and Overtime, Drones, Deep Veins kinds, Shard Value and Rich Veins, Momentum, Extra Time, Dense Field, Magnet. One unit test per effect.
+- [x] Every upgrade effect in `run.ts`: crit, Chain Lightning, Shockwave, Volatile Seeds, Giant Pulse, Gilded crystals and Overtime, Drones, Deep Veins kinds, Shard Value and Rich Veins, Momentum, Extra Time, Dense Field, Magnet. One unit test per effect.
 - [ ] Tree scene per SPEC section 5: layout from data, four node states, tooltips, buy, hold to repeat, "Go again".
 - [ ] Title scene, the Results to Tree to Run flow, and the pause overlay with settings.
 - [ ] The Core per SPEC section 6, and the Win scene with "New game" and "Keep playing".
@@ -252,9 +252,14 @@ Never cut: the feel list for hit, shatter and collect; saving; the Core and the 
 | 2026-12-22 | M2: a save with a sound frame (version 1, a valid bank, a levels object) keeps what can be read: bad levels are dropped and missing stats or settings take defaults. Anything else is a fresh game | SPEC 11 asks for a fresh game from a corrupt save; losing a whole save to one bad field would be harsher than needed |
 | 2026-12-22 | M2: "a save exists" on the Title screen means there is progress to lose (a finished run, shards or an upgrade), not that a settings-only save was written | Muting before the first run should not send the player to an empty Tree screen |
 | 2026-12-22 | M2: Core Breaker sits on the Tree hub. Root upgrades still connect to the hub; the two requirement lines (Overcharge, Deep Veins) also end there | Its requirements are in opposite branches (Force up-left, Time down-right), so any other spot sends a line across the whole tree |
-| 2026-12-22 | M2: a node's glyph is a two-letter mark (, , ...) and the name is printed under the node | Symbol characters depend on the fonts a machine has; letters always draw. The glyph is one string per row in the upgrade table, so Milestone 3 can swap in real icons |
-| 2026-12-22 | M2:  and  moved from  to ; what one level of each upgrade does is in , and costs, limits and requirements are in the upgrade table | Planned in Milestone 1. Effect sizes are tunable numbers; the tooltip text reads the same numbers, so it cannot drift from the rules |
+| 2026-12-22 | M2: a node's glyph is a two-letter mark (`PP`, `QP`, ...) and the name is printed under the node | Symbol characters depend on the fonts a machine has; letters always draw. The glyph is one string per row in the upgrade table, so Milestone 3 can swap in real icons |
+| 2026-12-22 | M2: `RunStats` and `baseStats()` moved from `run.ts` to `stats.ts`; what one level of each upgrade does is in `balance.upgrades`, and costs, limits and requirements are in the upgrade table | Planned in Milestone 1. Effect sizes are tunable numbers; the tooltip text reads the same numbers, so it cannot drift from the rules |
 | 2026-12-22 | M2: Volatile Seeds multiplies the base Volatile weight by (1 + level) and blast damage by (1 + 0.5 x level): the bonuses add up, they do not compound | "+100%" and "+50%" per level read as additive, like Shard Value and Magnet |
+| 2026-12-22 | M2: arcs and drones pick the "nearest" crystal by the distance from the cursor to the crystal's edge, and a crystal is in range when its circle overlaps the range circle (320 px for arcs, 260 px for drones) (SPEC 5 updated) | The same overlap test as the pulse and the blast. Measuring to the edge matters once the Core (radius 110) is on the field: by centre distance a small crystal behind it would count as nearer |
+| 2026-12-22 | M2: "outside the pulse radius" for an arc means a crystal this pulse did not hit; each arc strikes a different crystal; a giant pulse's arcs deal 50% of the giant damage (SPEC 5 updated) | "50% of that pulse's damage" and "one arc per level" read this way; two arcs on one crystal would be one arc of double damage |
+| 2026-12-22 | M2: drones take turns: with N drones one of them fires every 0.8 / N seconds, so each still fires every 0.8 s. A drone with nothing in range skips its shot (SPEC 5 updated) | Spreads the hits out instead of landing N at once on the same crystal; the damage per second is the same |
+| 2026-12-22 | M2: a Gilded crystal that times out is removed with an `Expire` event: no drop, no shatter count, no combo. Overtime time is added at the shatter, so a Gilded shatter on the last step keeps the run going (SPEC 4.2 and 5 unchanged) | "Vanishes with no drop"; the timer rule follows from adding time inside `step` |
+| 2026-12-22 | M2: Shockwave uses the pulse's overlap test at 110 px and sends a `Shock` event per shatter | One hit test for everything; the view needs the event to show the upgrade working |
 
 ## Questions for Shane
 

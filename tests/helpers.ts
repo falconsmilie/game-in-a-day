@@ -7,7 +7,8 @@ import {
   type RunState,
   step,
 } from '../src/rules/run';
-import { baseStats, type RunStats } from '../src/rules/stats';
+import { baseStats, deriveStats, type RunStats } from '../src/rules/stats';
+import { type Levels, zeroLevels } from '../src/rules/upgrades';
 
 export const DT = 1 / 60;
 
@@ -16,6 +17,19 @@ export function emptyRun(overrides: Partial<RunStats> = {}, seed = 1): RunState 
   const state = createRun(seed, { ...baseStats(), spawnRate: 0, ...overrides });
   clearField(state);
   return state;
+}
+
+/**
+ * An empty run with the stats that a set of upgrade levels gives, so a test shows what the
+ * upgrade itself does. `overrides` then replaces single stats.
+ */
+export function upgradedRun(
+  levels: Partial<Levels>,
+  overrides: Partial<RunStats> = {},
+  seed = 1,
+): RunState {
+  const stats = deriveStats({ ...zeroLevels(), ...levels });
+  return emptyRun({ ...stats, spawnRate: 0, ...overrides }, seed);
 }
 
 /** Steps at 60 Hz for `seconds` and returns copies of every event seen. */

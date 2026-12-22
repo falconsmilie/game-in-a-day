@@ -1,5 +1,5 @@
 import { balance } from './balance';
-import { CRYSTAL_KINDS } from './crystals';
+import { CRYSTAL_KINDS, kindIndex } from './crystals';
 import { createRng, nextFloat, type Rng } from './rng';
 import { baseStats, type RunStats } from './stats';
 
@@ -10,6 +10,7 @@ export const MAX_PIECES = 400;
 /** Events kept per step. More than a worst-case step produces; extras are dropped. */
 export const MAX_EVENTS = 1024;
 const MIN_PULSE_INTERVAL = 0.02;
+const GILDED = kindIndex('gilded');
 
 export interface Crystal {
   active: boolean;
@@ -48,7 +49,7 @@ export interface RunInput {
 export const EventType = {
   /** A crystal appeared. slot, kind, x, y. */
   Spawn: 0,
-  /** The pulse fired. x, y, value = radius, count = crystals hit. */
+  /** The pulse fired. x, y, value = radius, count = crystals hit, crit = a giant pulse. */
   Pulse: 1,
   /** A crystal took damage. slot, kind, x, y, value = damage, crit. */
   Hit: 2,
@@ -64,6 +65,16 @@ export const EventType = {
   TimeWarning: 7,
   /** The run ended. value = shards credited by the sweep, count = pieces swept. */
   TimeUp: 8,
+  /** A Chain Lightning arc struck a crystal. slot, kind, x, y, value = damage, crit. */
+  Arc: 9,
+  /** A drone hit a crystal. slot, kind, x, y, value = damage, count = drone index, crit. */
+  DroneHit: 10,
+  /** A shatter sent out a Shockwave. kind, x, y, value = radius. */
+  Shock: 11,
+  /** A crystal ran out of time and vanished with no drop. slot, kind, x, y. */
+  Expire: 12,
+  /** A Gilded shatter added time to the run. x, y, value = seconds added. */
+  Overtime: 13,
 } as const;
 
 export type EventType = (typeof EventType)[keyof typeof EventType];
@@ -101,6 +112,11 @@ export interface RunState {
 
   pulseTimer: number;
   pulseCount: number;
+  droneTimer: number;
+  /** Index of the drone that fires next; the drones take turns. */
+  droneNext: number;
+  /** Seconds Overtime has added to this run so far. */
+  overtimeAdded: number;
   /** Fractional spawns owed. */
   spawnTimer: number;
 
@@ -124,6 +140,9 @@ export interface RunState {
 
   pieces: Piece[];
   pieceCount: number;
+
+  /** Per slot: 1 when the current pulse or one of its arcs has already struck the crystal. */
+  struck: Uint8Array;
 
   /** Slots waiting to shatter. A queue, so cascades never recurse. */
   cascade: Int16Array;
@@ -173,6 +192,9 @@ export function createRun(seed: number, stats: RunStats = baseStats()): RunState
     cursorY: (balance.field.hudHeight + balance.field.height) / 2,
     pulseTimer: 0,
     pulseCount: 0,
+    droneTimer: 0,
+    droneNext: 0,
+    overtimeAdded: 0,
     spawnTimer: 0,
     combo: 0,
     bestCombo: 0,
@@ -187,6 +209,7 @@ export function createRun(seed: number, stats: RunStats = baseStats()): RunState
     nextCrystalId: 1,
     pieces,
     pieceCount: 0,
+    struck: new Uint8Array(MAX_CRYSTALS),
     cascade: new Int16Array(MAX_CRYSTALS),
     cascadeHead: 0,
     cascadeTail: 0,
@@ -309,7 +332,10 @@ function isClear(state: RunState, x: number, y: number, radius: number): boolean
 /** One spawn attempt: pick a kind, try a few positions, give up if none is clear. */
 function trySpawn(state: RunState): boolean {
   if (state.crystalCount >= MAX_CRYSTALS) return false;
-  const kind = pickKind(state);
+  // The Gilded roll comes first; only a failed roll picks a kind by weight.
+  const chance = state.stats.gildedChance;
+  const gilded = GILDED >= 0 && chance > 0 && nextFloat(state.rng) < chance;
+  const kind = gilded ? GILDED : pickKind(state);
   const radius = CRYSTAL_KINDS[kind].radius;
   const field = balance.field;
   const inset = field.margin + radius;
@@ -353,28 +379,106 @@ function damageCrystal(state: RunState, slot: number, damage: number, crit: bool
   }
 }
 
+function rollCrit(state: RunState): boolean {
+  const chance = state.stats.critChance;
+  return chance > 0 && nextFloat(state.rng) < chance;
+}
+
 function firePulse(state: RunState): void {
   const stats = state.stats;
   const px = state.cursorX;
   const py = state.cursorY;
-  const radius = stats.pulseRadius;
+  state.pulseCount++;
+  const giant = stats.giantEvery > 0 && state.pulseCount % stats.giantEvery === 0;
+  const radius = stats.pulseRadius * (giant ? balance.giant.radiusMult : 1);
+  const damage = stats.pulseDamage * (giant ? balance.giant.damageMult : 1);
   const crystals = state.crystals;
-  const pulse = emit(state, EventType.Pulse, -1, -1, px, py, radius, 0, false);
+  const struck = state.struck;
+  const pulse = emit(state, EventType.Pulse, -1, -1, px, py, radius, 0, giant);
   let hits = 0;
   for (let slot = 0; slot < MAX_CRYSTALS; slot++) {
+    struck[slot] = 0;
     const c = crystals[slot];
     if (!c.active || c.hp <= 0) continue;
     const dx = c.x - px;
     const dy = c.y - py;
     const reach = radius + c.radius;
     if (dx * dx + dy * dy > reach * reach) continue;
-    const crit = stats.critChance > 0 && nextFloat(state.rng) < stats.critChance;
-    damageCrystal(state, slot, stats.pulseDamage * (crit ? stats.critMult : 1), crit);
+    struck[slot] = 1;
+    const crit = rollCrit(state);
+    damageCrystal(state, slot, damage * (crit ? stats.critMult : 1), crit);
     hits++;
   }
   pulse.count = hits;
-  state.pulseCount++;
+  if (hits > 0 && stats.chainArcs > 0) fireArcs(state, damage);
   resolveCascade(state);
+}
+
+/**
+ * The live crystal nearest the cursor, measured to its edge, that overlaps a circle of
+ * `range` around the cursor. Crystals marked in `struck` are skipped when `skipStruck` is
+ * set. Returns its slot, or -1. On a tie the lower slot wins.
+ */
+function nearestCrystal(state: RunState, range: number, skipStruck: boolean): number {
+  const crystals = state.crystals;
+  const struck = state.struck;
+  const px = state.cursorX;
+  const py = state.cursorY;
+  let best = -1;
+  let bestGap = range;
+  for (let slot = 0; slot < MAX_CRYSTALS; slot++) {
+    const c = crystals[slot];
+    if (!c.active || c.hp <= 0) continue;
+    if (skipStruck && struck[slot] === 1) continue;
+    const dx = c.x - px;
+    const dy = c.y - py;
+    const gap = Math.sqrt(dx * dx + dy * dy) - c.radius;
+    if (gap > bestGap || (gap === bestGap && best >= 0)) continue;
+    bestGap = gap;
+    best = slot;
+  }
+  return best;
+}
+
+/**
+ * Chain Lightning: one arc per level, each to the nearest crystal the pulse did not reach.
+ * Every arc strikes a different crystal.
+ */
+function fireArcs(state: RunState, pulseDamage: number): void {
+  const stats = state.stats;
+  const base = pulseDamage * balance.chain.damageMult;
+  for (let n = 0; n < stats.chainArcs; n++) {
+    const slot = nearestCrystal(state, balance.chain.range, true);
+    if (slot < 0) return;
+    state.struck[slot] = 1;
+    const c = state.crystals[slot];
+    const crit = rollCrit(state);
+    const damage = base * (crit ? stats.critMult : 1);
+    emit(state, EventType.Arc, slot, c.kind, c.x, c.y, damage, n, crit);
+    damageCrystal(state, slot, damage, crit);
+  }
+}
+
+/** The drones take turns, so each one fires once per drone interval. */
+function updateDrones(state: RunState, dt: number): void {
+  const stats = state.stats;
+  const drones = Math.floor(stats.drones);
+  if (drones <= 0) return;
+  const gap = Math.max(balance.drones.interval / drones, MIN_PULSE_INTERVAL);
+  state.droneTimer += dt;
+  while (state.droneTimer >= gap) {
+    state.droneTimer -= gap;
+    const index = state.droneNext % drones;
+    state.droneNext = (index + 1) % drones;
+    const slot = nearestCrystal(state, balance.drones.range, false);
+    if (slot < 0) continue;
+    const c = state.crystals[slot];
+    const crit = rollCrit(state);
+    const damage = stats.pulseDamage * balance.drones.damageMult * (crit ? stats.critMult : 1);
+    emit(state, EventType.DroneHit, slot, c.kind, c.x, c.y, damage, index, crit);
+    damageCrystal(state, slot, damage, crit);
+    resolveCascade(state);
+  }
 }
 
 function resolveCascade(state: RunState): void {
@@ -405,19 +509,43 @@ function shatter(state: RunState, slot: number): void {
     emit(state, EventType.ComboMilestone, -1, -1, c.x, c.y, 0, state.combo, false);
   }
 
+  const stats = state.stats;
+  if (c.kind === GILDED && state.overtimeAdded < stats.overtimeMax) {
+    const seconds = Math.min(
+      balance.upgrades.overtimeSeconds,
+      stats.overtimeMax - state.overtimeAdded,
+    );
+    state.overtimeAdded += seconds;
+    state.timeLeft += seconds;
+    emit(state, EventType.Overtime, slot, c.kind, c.x, c.y, seconds, 0, false);
+  }
+
   if (def.blastRadius > 0) {
     emit(state, EventType.Blast, slot, c.kind, c.x, c.y, def.blastRadius, 0, false);
-    const damage = def.blastDamageMult * state.stats.pulseDamage;
-    const crystals = state.crystals;
-    for (let other = 0; other < MAX_CRYSTALS; other++) {
-      const o = crystals[other];
-      if (!o.active || o.hp <= 0) continue;
-      const dx = o.x - c.x;
-      const dy = o.y - c.y;
-      const reach = def.blastRadius + o.radius;
-      if (dx * dx + dy * dy > reach * reach) continue;
-      damageCrystal(state, other, damage, false);
-    }
+    const damage = def.blastDamageMult * stats.blastMult * stats.pulseDamage;
+    areaDamage(state, c.x, c.y, def.blastRadius, damage);
+  }
+  if (stats.shockDamage > 0) {
+    const radius = balance.shock.radius;
+    emit(state, EventType.Shock, slot, c.kind, c.x, c.y, radius, 0, false);
+    areaDamage(state, c.x, c.y, radius, c.maxHp * stats.shockDamage);
+  }
+}
+
+/**
+ * Blast and Shockwave damage: hits every live crystal whose circle overlaps the circle,
+ * the same test as the pulse. It never crits.
+ */
+function areaDamage(state: RunState, x: number, y: number, radius: number, damage: number): void {
+  const crystals = state.crystals;
+  for (let other = 0; other < MAX_CRYSTALS; other++) {
+    const o = crystals[other];
+    if (!o.active || o.hp <= 0) continue;
+    const dx = o.x - x;
+    const dy = o.y - y;
+    const reach = radius + o.radius;
+    if (dx * dx + dy * dy > reach * reach) continue;
+    damageCrystal(state, other, damage, false);
   }
 }
 
@@ -553,7 +681,16 @@ export function step(state: RunState, dtSeconds: number, input: RunInput): RunEv
 
   const crystals = state.crystals;
   for (let i = 0; i < MAX_CRYSTALS; i++) {
-    if (crystals[i].active) crystals[i].age += dt;
+    const c = crystals[i];
+    if (!c.active) continue;
+    c.age += dt;
+    const lifetime = CRYSTAL_KINDS[c.kind].lifetime;
+    if (lifetime > 0 && c.age >= lifetime) {
+      // Out of time: it vanishes with no drop and does not count as a shatter.
+      c.active = false;
+      state.crystalCount--;
+      emit(state, EventType.Expire, i, c.kind, c.x, c.y, 0, 0, false);
+    }
   }
   updateSpawning(state, dt);
 
@@ -564,6 +701,7 @@ export function step(state: RunState, dtSeconds: number, input: RunInput): RunEv
     state.pulseTimer -= interval;
     firePulse(state);
   }
+  updateDrones(state, dt);
 
   if (state.combo > 0) {
     state.comboTimer += dt;

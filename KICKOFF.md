@@ -1,4 +1,4 @@
-# Shardfall: prompts
+# Plink, Plink, Boom: prompts
 
 Paste these into Claude Code or Codex from the repo root. The agent loads `AGENTS.md` by itself; the prompts tell it what to do now.
 

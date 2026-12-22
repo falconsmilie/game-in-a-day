@@ -1,4 +1,4 @@
-# Shardfall: build plan
+# Plink, Plink, Boom: build plan
 
 Four milestones, each on its own branch, each ending at a gate where Shane plays the build and decides. The agent ticks boxes, fills in gate reports and keeps the logs at the bottom up to date. Rules for working are in `AGENTS.md`; the design is in `SPEC.md`.
 

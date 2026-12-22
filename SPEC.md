@@ -1,12 +1,12 @@
-# Shardfall: game spec
+# Plink, Plink, Boom: game spec
 
-"Shardfall" is a working title. This file is the design source of truth. If code and spec disagree, fix the code, or change the spec in the same commit and record why in the Decision log in `PLAN.md`.
+"Plink, Plink, Boom" is a working title. This file is the design source of truth. If code and spec disagree, fix the code, or change the spec in the same commit and record why in the Decision log in `PLAN.md`.
 
 Every number in this file is a starting value and lives in `src/rules/balance.ts`. Milestone 4 retunes them.
 
 ## 1. The game in brief
 
-Shardfall is a short incremental arcade game for desktop browsers. Your cursor emits a damage pulse. You sweep it through a field of crystals for 45 seconds, collect the shards they drop, spend the shards on a skill tree, and go again. The game ends when you are strong enough to break the Core inside a single run.
+Plink, Plink, Boom is a short incremental arcade game for desktop browsers. Your cursor emits a damage pulse. You sweep it through a field of crystals for 45 seconds, collect the shards they drop, spend the shards on a skill tree, and go again. The game ends when you are strong enough to break the Core inside a single run.
 
 Design pillars, in priority order:
 
@@ -252,7 +252,7 @@ Tuning levers, in the order to reach for them: cost growth factors, Core cost an
 
 ## 11. Save data
 
-- One save in `localStorage` under `shardfall.save.v1`.
+- One save in `localStorage` under `plinkplinkboom.save.v1`.
 - Contents: version, bank, upgrade levels, stats (runs, total shards, best combo, best run, Core best percent, play seconds, won), settings (muted, quality, shake).
 - Save after every purchase and at the end of every run.
 - A missing, corrupt or unknown-version save starts a fresh game without an error.
@@ -261,7 +261,7 @@ Tuning levers, in the order to reach for them: cost growth factors, Core cost an
 
 Available in dev builds, and in production only with `?debug=1`.
 
-`window.__shardfall` exposes:
+`window.__plinkplinkboom` exposes:
 
 | Call | Does |
 |---|---|

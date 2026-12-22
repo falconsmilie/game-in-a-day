@@ -1,6 +1,6 @@
-# Shardfall: agent instructions
+# Plink, Plink, Boom: agent instructions
 
-Shardfall is a short incremental arcade game for desktop browsers, built in one day. You are the implementer. Shane playtests and decides at the gates.
+Plink, Plink, Boom is a short incremental arcade game for desktop browsers, built in one day. You are the implementer. Shane playtests and decides at the gates.
 
 This file is read by Codex CLI, and by Claude Code 2.1.277 or later as long as the repo has no `CLAUDE.md`. Do not add a `CLAUDE.md` unless its first line is `@AGENTS.md`. Keep this file under 32 KiB.
 
@@ -122,7 +122,7 @@ When those guides and your memory disagree, the guides win. Do not copy Phaser 3
 ## Tests
 
 - Every rule and every upgrade effect has a unit test against `src/rules`.
-- Smoke tests drive the real build through `window.__shardfall` and fail on any console error or page error.
+- Smoke tests drive the real build through `window.__plinkplinkboom` and fail on any console error or page error.
 - If headless Chromium cannot create a WebGL context, launch it with `--use-angle=swiftshader --enable-unsafe-swiftshader`.
 - A task is done when its code is committed, `npm run check` passes, and its box in `PLAN.md` is ticked.
 

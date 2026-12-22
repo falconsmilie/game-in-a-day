@@ -7,7 +7,7 @@ Four milestones, each on its own branch, each ending at a gate where Shane plays
 | # | Milestone | Branch | State |
 |---|---|---|---|
 | 1 | Scaffold and core toy | `m1-core-toy` | Accepted |
-| 2 | Meta loop and content | `m2-meta-content` | Not started |
+| 2 | Meta loop and content | `m2-meta-content` | In progress |
 | 3 | Feel and look | `m3-feel-look` | Not started |
 | 4 | Balance, performance, ship | `m4-ship` | Not started |
 
@@ -103,7 +103,7 @@ _Agent fills this in, then stops._
 
 ### Tasks
 
-- [ ] Game state, `save.ts` with validation, and "Reset progress".
+- [x] Game state, `save.ts` with validation, and "Reset progress".
 - [ ] `upgrades.ts` with all 20 upgrades and Core Breaker, `cost()`, requirements and tree positions. `stats.ts` deriving player stats from levels. Unit tests for costs and for every derived stat.
 - [ ] Every upgrade effect in `run.ts`: crit, Chain Lightning, Shockwave, Volatile Seeds, Giant Pulse, Gilded crystals and Overtime, Drones, Deep Veins kinds, Shard Value and Rich Veins, Momentum, Extra Time, Dense Field, Magnet. One unit test per effect.
 - [ ] Tree scene per SPEC section 5: layout from data, four node states, tooltips, buy, hold to repeat, "Go again".
@@ -246,6 +246,11 @@ Never cut: the feel list for hit, shatter and collect; saving; the Core and the 
 | 2026-12-22 | M1: `getState()` also returns `field`, `shattered`, `bestCombo`, `ended` and `renderer` | The smoke test aims the pointer at real crystals instead of guessing positions |
 | 2026-12-22 | M1: the tuning panel declares the few Tweakpane types it uses | Tweakpane 4's declarations import `@tweakpane/core`, which is not installed, and no new dependency may be added without asking |
 | 2026-12-22 | Gate A feedback: shatter shake raised from 2 px to 5 px (SPEC 8 updated). Every other tuned value was left at its starting number | Shane's playtest values. A shatter and a Volatile blast now shake by the same 5 px |
+| 2026-12-22 | M2: `m2-meta-content` was branched from the tip of `m1-core-toy` (`2fa46c2`), not from `main` | When Milestone 2 started, `main` and `origin/main` were still at `d1d7536` and held no Milestone 1 code. The agent does not merge to `main`. Once `m1-core-toy` is merged, this branch sits on top of it |
+| 2026-12-22 | M2: the game state and its bookkeeping (`newGame`, `bankRun`, `resetProgress`) are in a new `src/rules/game.ts`; `save.ts` only serialises and validates; `src/store.ts` holds the one live state and is the only code that touches browser storage | The simulation banks runs with the same code as the game, so it has to be pure. Rules may not touch storage |
+| 2026-12-22 | M2: "Reset progress" wipes the bank, upgrades and stats and keeps the settings (mute, quality, shake) | Settings describe the player's machine and ears, not their progress |
+| 2026-12-22 | M2: a save with a sound frame (version 1, a valid bank, a levels object) keeps what can be read: bad levels are dropped and missing stats or settings take defaults. Anything else is a fresh game | SPEC 11 asks for a fresh game from a corrupt save; losing a whole save to one bad field would be harsher than needed |
+| 2026-12-22 | M2: "a save exists" on the Title screen means there is progress to lose (a finished run, shards or an upgrade), not that a settings-only save was written | Muting before the first run should not send the player to an empty Tree screen |
 
 ## Questions for Shane
 

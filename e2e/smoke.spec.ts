@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { DebugState } from '../src/debug/hook';
+import { UPGRADES, upgradeDef } from '../src/rules/upgrades';
 
 /** Collects console errors and page errors; every test asserts this stays empty. */
 function watchErrors(page: Page): string[] {
@@ -46,6 +47,8 @@ interface Point {
 
 /** Game seconds the scripted pointer plays for. */
 const PLAY_SECONDS = 10;
+/** Game seconds of the late-game run. Software rendering draws it slowly, so it is shorter. */
+const LATE_PLAY_SECONDS = 6;
 
 function isOnCrystal(state: DebugState, point: Point): boolean {
   return state.field.some((c) => Math.hypot(c.x - point.x, c.y - point.y) < 1);
@@ -103,7 +106,74 @@ test('boots, plays 10 seconds with a scripted pointer and earns shards', async (
   // The click on the Title screen unlocked the audio, and the run made sounds.
   expect(state.audio.ready).toBe(true);
   expect(state.audio.played).toBeGreaterThan(0);
-  await page.screenshot({ path: 'artifacts/m2-run.png' });
+  await page.screenshot({ path: 'artifacts/m3-run-early.png' });
+  expect(errors).toEqual([]);
+});
+
+test('a late-game run stays inside the particle and damage-number caps', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/?debug=1');
+  await waitForScene(page, 'Title');
+
+  // Every upgrade at its maximum, without Core Breaker: the busiest field the game has.
+  const levels = UPGRADES.filter((def) => def.id !== 'core').map(
+    (def) => [def.id, def.maxLevel] as const,
+  );
+  await page.evaluate((all) => {
+    for (const [id, level] of all) window.__plinkplinkboom?.setLevel(id, level);
+    window.__plinkplinkboom?.setSeed(31);
+    window.__plinkplinkboom?.startRun();
+  }, levels);
+  await waitForScene(page, 'Run');
+  const start = await getState(page);
+  expect(start.crystals).toBe(54);
+
+  // Chase the nearest crystal for 6 seconds of game time and watch the SPEC 13 caps.
+  let target: Point = { x: 640, y: 400 };
+  let mostParticles = 0;
+  let mostNumbers = 0;
+  let pictured = false;
+  const giveUp = Date.now() + 45_000;
+  while (Date.now() < giveUp) {
+    const state = await getState(page);
+    mostParticles = Math.max(mostParticles, state.particles);
+    mostNumbers = Math.max(mostNumbers, state.damageNumbers);
+    const played = start.timeLeft - state.timeLeft;
+    if (played >= LATE_PLAY_SECONDS) break;
+    if (!pictured && played >= LATE_PLAY_SECONDS / 2) {
+      pictured = true;
+      await page.screenshot({ path: 'artifacts/m3-run-late.png' });
+    }
+    if (!isOnCrystal(state, target)) {
+      const next = nearestLightCrystal(state, target);
+      if (next) {
+        target = next;
+        const point = await toPage(page, next.x, next.y);
+        await page.mouse.move(point.x, point.y, { steps: 4 });
+      }
+    }
+    await page.waitForTimeout(60);
+  }
+
+  const state = await getState(page);
+  expect(start.timeLeft - state.timeLeft).toBeGreaterThanOrEqual(LATE_PLAY_SECONDS);
+  expect(pictured).toBe(true);
+  expect(state.shattered).toBeGreaterThan(20);
+  expect(mostParticles).toBeGreaterThan(0);
+  expect(mostParticles).toBeLessThanOrEqual(600);
+  expect(mostNumbers).toBeGreaterThan(0);
+  expect(mostNumbers).toBeLessThanOrEqual(40);
+
+  // The Tree as it looks late in the game, with a tooltip open.
+  await page.evaluate(() => window.__plinkplinkboom?.endRun());
+  await waitForScene(page, 'Results');
+  await page.keyboard.press('Space');
+  await waitForScene(page, 'Tree');
+  const chain = upgradeDef('chain');
+  const point = await toPage(page, chain.x, chain.y);
+  await page.mouse.move(point.x, point.y);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'artifacts/m3-tree-late.png' });
   expect(errors).toEqual([]);
 });
 
@@ -121,7 +191,7 @@ test('time-up opens Results, then Space twice goes through the Tree to a new run
   expect(ended.ended).toBe(true);
   expect(ended.timeLeft).toBe(0);
   await page.waitForTimeout(1300);
-  await page.screenshot({ path: 'artifacts/m2-results.png' });
+  await page.screenshot({ path: 'artifacts/m3-results.png' });
 
   const pressed = Date.now();
   await page.keyboard.press('Space');
@@ -182,7 +252,7 @@ test('the debug hook is absent from a production page without ?debug=1', async (
   await expect(page.locator('canvas')).toBeVisible();
   await page.waitForTimeout(500);
   expect(await page.evaluate(() => typeof window.__plinkplinkboom)).toBe('undefined');
-  await page.screenshot({ path: 'artifacts/m2-title.png' });
+  await page.screenshot({ path: 'artifacts/m3-title.png' });
 
   // The game still starts and runs without the hook.
   await page.mouse.click(640, 360);

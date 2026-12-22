@@ -208,7 +208,7 @@ _Agent fills this in, then stops._
 - [x] Full ZzFX sound set, the combo pitch ramp, sound throttling, mute.
 - [x] Screen shake setting. Compact number formatting everywhere.
 - [x] Feel values added to the tuning panel: shake sizes, particle counts, flash and squash timings, ring timings, volumes.
-- [ ] Screenshots of Title, an early run, a late run, Tree and Win saved to `artifacts/` by the smoke tests.
+- [x] Screenshots of Title, an early run, a late run, Tree and Win saved to `artifacts/` by the smoke tests.
 
 ### Acceptance criteria
 
@@ -370,6 +370,8 @@ Never cut: the feel list for hit, shatter and collect; saving; the Core and the 
 | 2026-12-22 | M3: number audit. Every shard count, cost, crystal count, combo count and run count on screen goes through `formatNumber`, damage numbers through `formatDamage`, and the time to win through the new `formatClock` (12:34, or 1:02:03 from one hour). Left as they are: percentages, upgrade levels, the combo multiplier (two decimals, at most x4.50) and the effect sizes in tooltips, which never reach 1,000 | "Compact number formatting everywhere". The Win screen built its own clock; it is in `src/rules/format.ts` now, with a unit test |
 | 2026-12-22 | M3: the tuning panel has a slider for every value in `balance.feel`, 47 sliders in 11 folders: shake, particles, flash and squash, rings and arcs, damage numbers, bloom, Core break, and sound (master volume, the pitch ramp and one volume per sound). "Copy as JSON" now copies the whole of `feel` with the run values, in the shape of `balance`; a unit test checks that shape | Gate C asks whether anything is too loud, too busy or too shaky, and each of those now has a number Shane can move and send back |
 | 2026-12-22 | M3: the tuning panel moved from the top right to the bottom left, starts folded to its title bar, grows upward and scrolls. The backquote key hides and shows it (SPEC 12 updated) | Top right is where the mute and pause buttons and "CORE BEST" are. The bottom left of every screen has no control; on the Title and Win screens the folded bar covers the key hint, which is what the backquote key is for |
+| 2026-12-22 | M3: the smoke tests save `m3-title.png`, `m3-run-early.png`, `m3-run-late.png`, `m3-tree.png`, `m3-tree-late.png`, `m3-win.png`, and also `m3-results.png`, `m3-pause.png`, `m3-core.png`, `m3-run-1080p.png`, `m3-tree-1080p.png`, `m3-pause-low.png`, `m3-low-quality.png` and `m3-canvas-fallback.png`. The late run is a new test: every upgrade at its maximum except Core Breaker, a scripted pointer for 6 s of game time, and a check that live particles stay at or under 600 and damage numbers at or under 40 | The task asks for five screenshots; the late run is also the first test of the SPEC 13 caps in the real build |
+| 2026-12-22 | M3: I deleted the seven `m2-*.png` files in `artifacts/` | The smoke tests wrote to those names until this task, so my runs today had overwritten them with Milestone 3 pictures under Milestone 2 names. `artifacts/` is not in git; `npm run smoke` on `m2-meta-content` makes the originals again |
 
 ## Questions for Shane
 

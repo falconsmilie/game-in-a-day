@@ -22,6 +22,7 @@ export class ResultsScene extends Phaser.Scene {
   private shardIcon!: Phaser.GameObjects.Image;
   private total = 0;
   private shown = '';
+  private shownValue = -1;
   private elapsed = 0;
   private duration = 0;
 
@@ -36,6 +37,7 @@ export class ResultsScene extends Phaser.Scene {
 
     this.total = data.shards;
     this.shown = '';
+    this.shownValue = -1;
     this.elapsed = 0;
     // Small totals finish sooner; nothing ever takes longer than the cap.
     this.duration = Math.min(COUNT_UP_MAX_SECONDS, 0.3 + data.shards * 0.02);
@@ -90,7 +92,10 @@ export class ResultsScene extends Phaser.Scene {
     this.elapsed += deltaMs / 1000;
     const t = Math.min(this.elapsed / this.duration, 1);
     // Ease-out, so the last few shards tick in slowly.
-    const text = formatNumber(this.total * (1 - (1 - t) * (1 - t)));
+    const value = Math.floor(this.total * (1 - (1 - t) * (1 - t)));
+    if (value === this.shownValue) return;
+    this.shownValue = value;
+    const text = formatNumber(value);
     if (text !== this.shown) {
       this.shown = text;
       this.shardText.setText(text);

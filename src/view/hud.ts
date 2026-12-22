@@ -61,7 +61,7 @@ export class Hud {
   private readonly coreLabel: Phaser.GameObjects.Text;
 
   // Text is redrawn only when the shown value changes; a redraw uploads a texture.
-  private shownShards = '';
+  private shownShards = -1;
   private shownCombo = -1;
   private shownWarning = false;
   private shownCorePercent = -1;
@@ -191,10 +191,11 @@ export class Hud {
   update(state: RunState, shownShards: number, dt: number): void {
     this.clock += dt;
 
-    const shards = formatNumber(shownShards);
-    if (shards !== this.shownShards) {
-      this.shownShards = shards;
-      this.shardText.setText(shards);
+    // Compared as a number first: this runs every frame, and formatting makes a string.
+    const whole = Math.floor(shownShards);
+    if (whole !== this.shownShards) {
+      this.shownShards = whole;
+      this.shardText.setText(formatNumber(whole));
     }
     this.pop = Math.max(0, this.pop - dt * 8);
     this.shardText.setScale(1 + 0.18 * this.pop);

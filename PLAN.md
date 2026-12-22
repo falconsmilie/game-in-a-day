@@ -6,7 +6,7 @@ Four milestones, each on its own branch, each ending at a gate where Shane plays
 
 | # | Milestone | Branch | State |
 |---|---|---|---|
-| 1 | Scaffold and core toy | `m1-core-toy` | Not started |
+| 1 | Scaffold and core toy | `m1-core-toy` | In progress |
 | 2 | Meta loop and content | `m2-meta-content` | Not started |
 | 3 | Feel and look | `m3-feel-look` | Not started |
 | 4 | Balance, performance, ship | `m4-ship` | Not started |
@@ -21,7 +21,7 @@ States: Not started, In progress, At gate, Changes requested, Accepted.
 
 ### Tasks
 
-- [ ] Scaffold Vite, TypeScript (strict) and Phaser with the pinned versions and every npm script from `AGENTS.md`. Add Biome config and `.gitignore`.
+- [x] Scaffold Vite, TypeScript (strict) and Phaser with the pinned versions and every npm script from `AGENTS.md`. Add Biome config and `.gitignore`.
 - [ ] `src/rules`: `rng.ts`, `balance.ts`, `crystals.ts` (Common, Dense, Volatile), `format.ts`, and `run.ts` with the full step from SPEC section 4: spawning, pulse, damage, Volatile blasts through the cascade queue, shard pieces and magnet, combo, timer, time-up sweep.
 - [ ] Unit tests for the rules: pulse timing, overlap hit test, shatter drops and piece counts, blast cascade, combo growth and reset, magnet collection, 50% sweep at time-up, run length, and identical results for the same seed and inputs.
 - [ ] Boot scene that draws every texture in code. Game config at 1280x720, scaled to fit.

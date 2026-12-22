@@ -342,7 +342,7 @@ _Agent fills this in, then stops._
 - [x] Worst-case performance scene through the debug hook (54 crystals, 400 pieces, 600 particles). Record frame times. Add the automatic switch to Low quality.
 - [x] Check that nothing allocates in the hot paths. Fix what the profile shows.
 - [x] Run the smoke tests in Chromium, Firefox and WebKit. Check touch input.
-- [ ] Production build with a relative base path so `dist/` works from a subfolder. Confirm the tuning panel is not in the bundle.
+- [x] Production build with a relative base path so `dist/` works from a subfolder. Confirm the tuning panel is not in the bundle.
 - [ ] `README.md`: how to play, how to run, how to build, how to host `dist/` on a static host.
 - [ ] Report the bundle size.
 
@@ -499,6 +499,9 @@ Never cut: the feel list for hit, shatter and collect; saving; the Core and the 
 | 2026-12-22 | M4: the game config sets `audio: { noAudio: true }` | The sounds are ZzFX buffers played by `sfx.ts`. Phaser's own sound manager was still making a second AudioContext at boot, which Firefox blocks with a warning |
 | 2026-12-22 | M4: `resumeAudio()` catches a rejected `resume()` | Found by the Firefox run: a resume still pending when the page reloads is rejected, and Firefox logged "InvalidStateError: Navigated away from page" as an error once in three runs. The next gesture resumes again, so there is nothing to handle |
 | 2026-12-22 | M4: touch input is covered by `e2e/touch.spec.ts`, in a browser context with a touch screen. In all three engines: a tap starts the game, a tap on a crystal parks the pulse there until it shatters and its shards come in, the HUD pause button and Resume work by tap, and a tap on a Tree node buys one level. In Chromium only: a finger dragged across the field moves the pulse with it and does not scroll the page. Nothing in the game had to change | SPEC 3: input is the pointer position, by mouse move or touch drag. Only Chromium's DevTools protocol can send a touch that moves. These are emulated touches on a desktop browser; the game has not been played on a phone or a tablet |
+| 2026-12-22 | M4: `e2e/subfolder.spec.ts` serves the build under `/games/plink/` and fails every request outside that folder, in all three engines. The page boots, the fonts load, a run starts and the ZzFX chunk is fetched on demand | `vite.config.ts` has had `base: './'` since Milestone 1, but nothing proved it. Serving the same files under a second address would prove nothing either: a path from the site root would still find its file. Refusing everything outside the folder is what makes one absolute path break the test |
+| 2026-12-22 | M4: `npm run bundle` (`tools/bundle-report.mjs`) lists every file of `dist/` with its size and gzipped size, and fails when the build holds Tweakpane code (the library's name, its `tp-` CSS classes, the panel's "Copy as JSON"), when `index.html` points at a path from the site root, or when it fetches from another host. `verify` runs it after `build` | The acceptance criterion "the production bundle contains no Tweakpane code" becomes a check that runs before every gate, and the bundle size a number that is printed, not copied from Vite's output by hand |
+| 2026-12-22 | M4: `verify` is now `check`, `sim -- --assert`, `build`, `bundle`, `smoke`. `perf` and `profile` are separate commands and not part of it | They measure and print; they decide nothing, and the frame-time run on the graphics card opens a window |
 
 ## Questions for Shane
 

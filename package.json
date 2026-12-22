@@ -18,7 +18,8 @@
     "smoke": "npm run build && playwright test --project=chromium --project=firefox --project=webkit",
     "perf": "npm run build && playwright test --project=perf",
     "profile": "node tools/alloc-profile.mjs",
-    "verify": "npm run check && npm run sim -- --assert && npm run build && npm run smoke"
+    "bundle": "node tools/bundle-report.mjs",
+    "verify": "npm run check && npm run sim -- --assert && npm run build && npm run bundle && npm run smoke"
   },
   "dependencies": {
     "@fontsource/jetbrains-mono": "5.3.1",

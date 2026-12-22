@@ -7,7 +7,7 @@ Four milestones, each on its own branch, each ending at a gate where Shane plays
 | # | Milestone | Branch | State |
 |---|---|---|---|
 | 1 | Scaffold and core toy | `m1-core-toy` | Accepted |
-| 2 | Meta loop and content | `m2-meta-content` | In progress |
+| 2 | Meta loop and content | `m2-meta-content` | At gate |
 | 3 | Feel and look | `m3-feel-look` | Not started |
 | 4 | Balance, performance, ship | `m4-ship` | Not started |
 
@@ -132,10 +132,56 @@ _Agent fills this in, then stops._
 _Agent fills this in, then stops._
 
 - Built:
+  - All nine tasks. The game plays from Title to Win: Title -> Run -> Results -> Tree -> Run -> ... -> Win, with a pause overlay and a save.
+  - Rules (`src/rules`): the game state and run banking (`game.ts`), save validation (`save.ts`), the upgrade table with 20 upgrades and Core Breaker (`upgrades.ts`), stats derived from levels (`stats.ts`), four more crystal kinds and the Core (`crystals.ts`), and every upgrade effect in `run.ts`: crit, Chain Lightning, Shockwave, Volatile Seeds, Giant Pulse, Gilded crystals, Overtime, Drones, Deep Veins, and the Core.
+  - Scenes: Title (with "Reset progress"), Tree (nodes laid out from the upgrade table, four states, tooltip, buy, hold to repeat, "Go again"), Pause (Resume, Sound, Quality, Screen shake, Reset progress), Win ("Keep playing", "New game"). Results now leads to the Tree and shows "NEW BEST".
+  - Run view: arcs and drone shots as straight lines, drones circling the cursor, a thin ring per Shockwave, a heavier ring for a giant pulse, Gilded crystals blinking in their last second, a Core HP bar under the HUD strip, three crack stages on the Core, and a flash and slowed particle burst when it breaks.
+  - Debug hook: `grant`, `setLevel`, and `getState()` now reports the bank and the levels.
+  - `tools/sim.ts`: three bots, a greedy buyer, a table per bot, and a check of every SPEC section 10 target.
+  - Not built, by design (Milestone 3): the feel list beyond what Milestone 1 had, new sounds, bloom, web fonts, damage numbers, final layout of any screen.
+- How to run:
+  - `npm run dev`, then open http://localhost:5173. Or `npm run build`, `npx vite preview`, and open http://localhost:4173.
+  - To skip ahead while playtesting, open the page with `?debug=1` (dev builds have the hook already) and type in the browser console: `__plinkplinkboom.grant(50000)` for shards, or `__plinkplinkboom.setLevel('deep', 3)` for a level. Both save.
+  - Esc pauses. M mutes. Space or Enter is the primary action on every screen.
 - Simulation summary (runs to win for weak, typical and strong bots; any run with nothing affordable):
-- `npm run verify` result:
+  - Runs to win, 5 playthroughs per bot, real rules: **weak 20, typical 16, strong 15**. Every seed of a bot won on the same run. All are inside the 12 to 24 window this milestone asks for, and inside the final SPEC 10 targets (typical 15 to 20, weak at most 24, strong at least 12).
+  - No run with nothing affordable, for any bot, and no run spent saving for Core Breaker.
+  - The field never sat empty (longest 0.00 s over 255 runs).
+  - Three SPEC 10 targets miss. I have not tuned anything; tuning is Milestone 4.
+    - Shards from the first run: 63.6 mean for the typical bot, against 30 to 45. The same miss Gate A showed.
+    - Upgrades bought after the first run: 3 or 4, against 1 or 2. A consequence of the line above.
+    - Late-game shatter rate: 21.8 per second, against 10 to 13.
+  - Shape of a typical playthrough: income roughly doubles each run until run 13, then jumps (200k on run 13, 921k on run 14) when Ruby and Prism crystals arrive together with Rich Veins. Core Breaker is bought after run 14, the Core is at 38% after run 15 without the bot going for it, and it breaks 68 seconds into run 16.
+  - Limits of these numbers: the bots are guesses at a weak, typical and strong player (see the Decision log), and the buyer is greedy. A person who saves for a favourite upgrade or ignores a branch will take a different number of runs.
+- `npm run verify` result: passes (exit code 0).
+  - check: `tsc --noEmit` clean, Biome clean over 46 files, 242 of 242 unit tests pass in 9 files.
+  - sim: runs and reports as above; it exits 0 because `--assert` is not part of `verify` until Milestone 4. With `--assert` it would fail on the three misses.
+  - build: `dist/` is 1,605 kB of JavaScript (432 kB gzipped) plus the 2 kB ZzFX chunk. No Tweakpane code in it.
+  - smoke: 11 of 11 Playwright tests pass in Chromium with no console or page errors: the four from Milestone 1 on the new flow, plus buy an upgrade and see the run get longer, hold to keep buying, the save survives a reload, a corrupt save starts a fresh game, Esc pauses and resumes, "Reset progress" wipes the save on the second click, and a forced Core break reaches the Win screen. Screenshots are in `artifacts/` (`m2-title.png`, `m2-run.png`, `m2-results.png`, `m2-tree.png`, `m2-pause.png`, `m2-core.png`, `m2-win.png`).
+  - Acceptance criteria: every upgrade has a unit test of its effect in a run (`tests/effects.test.ts`) and of its stat (`tests/stats.test.ts`); a corrupt save is covered by unit tests and by a smoke test.
 - Known issues:
+  - **`main` does not contain Milestone 1.** When I started, `main` and `origin/main` were both at `d1d7536` ("rename the game") with no game code. I branched `m2-meta-content` from the tip of `m1-core-toy` and did not touch `main`. Merging `m1-core-toy` first, then this branch, gives the history the plan describes.
+  - I did not measure frame time this milestone. A late-game field has up to 54 crystals, 25 shatters a second and a Shockwave ring per shatter; how that runs on real hardware is unknown.
+  - I cannot hear or judge the look. No sounds were added: a purchase reuses the collect sound, a refused purchase reuses the hit sound, and arcs, drones, Gilded crystals and the Core break have none of their own.
+  - The Tree tooltip sits beside the hovered node and covers neighbouring nodes while it shows.
+  - Late in the game the combo never drops: the bots end runs with best combos above 1,000, so the multiplier sits at its cap for most of the run. The combo may stop being something the player thinks about.
+  - The game pauses whenever the window loses focus, as SPEC 2 says. Clicking into another window or the browser's developer tools opens the pause overlay.
+  - A win skips the Results screen, so the winning run's shard count is never shown.
+  - Placeholders for Milestone 3: the Core break is a flash and a slowed particle burst, not real slow motion; arcs are straight lines; the Prism is plain white with no hue cycle; fonts are system fallbacks; node glyphs are two letters.
+  - The dev-only tuning panel still covers the top right corner, which on the Tree screen is where "CORE BEST" appears. It has no sliders for the upgrade numbers.
+  - Only Chromium is tested. Firefox, WebKit and touch are Milestone 4.
+  - The repository layout in `AGENTS.md` does not list three files this milestone added: `src/rules/game.ts`, `src/store.ts` and `src/scenes/Pause.ts`. I left `AGENTS.md` alone; the Decision log explains the first two.
+  - `uv.lock` is still in the folder, untracked and untouched.
 - Worth looking at while playing:
+  - The four gate questions. For "does each run feel stronger than the last", the first five or six runs are where the bots buy Pulse Power, Wide Pulse, Quick Pulse, Shard Value, Dense Field and Extra Time.
+  - The first Tree visit. The typical bot arrives with about 60 shards and buys three things. Is that a good first choice, or too much at once?
+  - Tree readability: the two-letter marks, the name and cost under each node, Core Breaker sitting on the hub with its two requirement lines, and the tooltip covering neighbours.
+  - Hold to buy: 300 ms, then a level every 100 ms. Too fast to stop in time on an expensive node?
+  - Upgrades that may feel useless or mandatory. In the simulation every upgrade gets bought because the buyer is greedy, so it cannot answer this. Candidates to watch: Magnet (do you notice it?), Overtime (at most 9 s and only through Gilded crystals), Drones and Chain Lightning (can you see what they hit?).
+  - The Core fight. You have to keep the pulse ring touching the Core; the HP bar is under the HUD strip and the Core cracks at 75%, 50% and 25%. Is it clear that blasts do nothing to it, and clear when an attempt is hopeless?
+  - The jump around runs 13 and 14, when income goes up more than four times in one run. Exciting, or does it make everything before it feel pointless?
+  - Results -> Tree -> Run is now two key presses. Does going again still feel instant?
+  - The pause overlay: Quality Low halves shatter particles and hides Shockwave rings; Screen shake Off stops both shakes.
 
 ---
 

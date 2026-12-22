@@ -9,6 +9,8 @@ export const palette = {
   blast: 0xff8a3d,
   gold: 0xffd34d,
   panel: 0x161a36,
+  /** A panel or button under the pointer. */
+  panelHover: 0x222a55,
   locked: 0x59608a,
   /** Text on a locked node: dimmer than live text, still readable on the background. */
   lockedText: 0x9aa1c8,
@@ -28,6 +30,7 @@ export function css(color: number): string {
   return `#${color.toString(16).padStart(6, '0')}`;
 }
 
+/** Rajdhani for headings and labels, JetBrains Mono for numbers (SPEC section 7). */
 export const fonts = {
   heading: 'Rajdhani, "Segoe UI", system-ui, sans-serif',
   numbers: '"JetBrains Mono", Consolas, "Courier New", monospace',

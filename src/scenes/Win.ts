@@ -1,13 +1,18 @@
 import Phaser from 'phaser';
 import { balance } from '../rules/balance';
+import { CRYSTAL_KINDS, kindIndex } from '../rules/crystals';
 import { formatNumber } from '../rules/format';
 import { game, resetProgress } from '../store';
 import { fitScene } from '../view/display';
-import { css, fonts, palette } from '../view/palette';
-import { addBackdrop } from '../view/ui';
+import { palette } from '../view/palette';
+import { GLOW_SIZE, SPRITE_SCALE, TEX } from '../view/textures';
+import { addBackdrop, addButton, addPanel, type Button, textStyle, withGlow } from '../view/ui';
 
 /** "New game" asks again, and the second click has to come within this long. */
 const CONFIRM_SECONDS = 4;
+const HEADING_Y = 150;
+const STATS_Y = 372;
+const BUTTONS_Y = 560;
 
 /** 754 seconds -> "12:34". */
 function clock(seconds: number): string {
@@ -22,55 +27,69 @@ function clock(seconds: number): string {
  */
 export class WinScene extends Phaser.Scene {
   // Assigned in create(), which Phaser always runs before update().
-  private newGameText!: Phaser.GameObjects.Text;
+  private newGame!: Button;
+  private halo!: Phaser.GameObjects.Image;
   private confirmLeft = 0;
+  private clock = 0;
 
   constructor() {
     super('Win');
   }
 
   create(): void {
-    const { width, height } = balance.field;
+    const { width } = balance.field;
     const stats = game.stats;
     this.confirmLeft = 0;
+    this.clock = 0;
     this.input.setDefaultCursor('default');
     addBackdrop(this);
 
-    this.add
-      .text(width / 2, 130, 'THE CORE IS BROKEN', {
-        fontFamily: fonts.heading,
-        fontSize: 68,
-        fontStyle: 'bold',
-        color: css(palette.accent),
-      })
-      .setOrigin(0.5);
-    this.add
-      .text(width / 2, 196, 'You win.', {
-        fontFamily: fonts.heading,
-        fontSize: 28,
-        color: css(palette.uiText),
-      })
-      .setOrigin(0.5);
+    // What is left of the Core: a slow glow behind the heading, in its colour.
+    this.halo = this.add
+      .image(width / 2, HEADING_Y, TEX.glow)
+      .setTint(CRYSTAL_KINDS[kindIndex('core')].color)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setAlpha(0.3)
+      .setScale((900 / GLOW_SIZE) * SPRITE_SCALE, (320 / GLOW_SIZE) * SPRITE_SCALE);
 
-    const columns = [width / 2 - 360, width / 2 - 120, width / 2 + 120, width / 2 + 360];
+    this.add
+      .text(
+        width / 2,
+        HEADING_Y,
+        'THE CORE IS BROKEN',
+        withGlow(textStyle.heading(76), palette.accent, 22),
+      )
+      .setOrigin(0.5);
+    this.add
+      .text(width / 2, HEADING_Y + 72, 'You win.', textStyle.body(30))
+      .setOrigin(0.5)
+      .setAlpha(0.9);
+
+    addPanel(this, width / 2, STATS_Y, 1040, 150);
+    const columns = [width / 2 - 375, width / 2 - 125, width / 2 + 125, width / 2 + 375];
     this.stat(columns[0], 'TIME TO WIN', clock(stats.playSeconds));
     this.stat(columns[1], 'RUNS', formatNumber(stats.runs));
     this.stat(columns[2], 'TOTAL SHARDS', formatNumber(stats.totalShards));
     this.stat(columns[3], 'BEST COMBO', formatNumber(stats.bestCombo));
+    for (let i = 1; i < columns.length; i++) {
+      this.add.rectangle((columns[i - 1] + columns[i]) / 2, STATS_Y, 1, 90, palette.accent, 0.25);
+    }
 
-    const keep = this.button(width / 2 - 170, height - 170, 'KEEP PLAYING', palette.accent);
-    keep.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, this.keepPlaying, this);
-    this.add
-      .text(width / 2 - 170, height - 124, 'SPACE or ENTER', {
-        fontFamily: fonts.heading,
-        fontSize: 14,
-        color: css(palette.uiText),
-      })
-      .setOrigin(0.5)
-      .setAlpha(0.6);
-
-    this.newGameText = this.button(width / 2 + 170, height - 170, 'NEW GAME', palette.uiText);
-    this.newGameText.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, this.onNewGame, this);
+    addButton(this, width / 2 - 170, BUTTONS_Y, 'KEEP PLAYING', {
+      width: 300,
+      height: 68,
+      fontSize: 30,
+      hint: 'SPACE or ENTER',
+      primary: true,
+      onClick: () => this.keepPlaying(),
+    });
+    this.newGame = addButton(this, width / 2 + 170, BUTTONS_Y, 'NEW GAME', {
+      width: 300,
+      height: 68,
+      fontSize: 30,
+      hint: 'wipes your save',
+      onClick: () => this.onNewGame(),
+    });
 
     const keyDown = Phaser.Input.Keyboard.Events.KEY_DOWN;
     this.input.keyboard?.on(`${keyDown}SPACE`, this.onPrimaryKey, this);
@@ -79,47 +98,20 @@ export class WinScene extends Phaser.Scene {
   }
 
   override update(_time: number, deltaMs: number): void {
+    const dt = Math.min(deltaMs / 1000, 0.1);
+    this.clock += dt;
+    this.halo.setAlpha(0.26 + 0.08 * Math.sin(this.clock * 1.6));
     if (this.confirmLeft <= 0) return;
-    this.confirmLeft -= deltaMs / 1000;
-    if (this.confirmLeft <= 0) {
-      this.newGameText.setText('NEW GAME').setColor(css(palette.uiText));
-    }
+    this.confirmLeft -= dt;
+    if (this.confirmLeft <= 0) this.newGame.setLabel('NEW GAME', palette.uiText);
   }
 
   private stat(x: number, label: string, value: string): void {
-    const y = balance.field.height / 2;
     this.add
-      .text(x, y - 30, label, {
-        fontFamily: fonts.heading,
-        fontSize: 20,
-        color: css(palette.uiText),
-      })
+      .text(x, STATS_Y - 34, label, textStyle.label(19))
       .setOrigin(0.5)
       .setAlpha(0.7);
-    this.add
-      .text(x, y + 14, value, {
-        fontFamily: fonts.numbers,
-        fontSize: 44,
-        fontStyle: 'bold',
-        color: css(palette.shards),
-      })
-      .setOrigin(0.5);
-  }
-
-  private button(x: number, y: number, label: string, color: number): Phaser.GameObjects.Text {
-    return this.add
-      .text(x, y, label, {
-        fontFamily: fonts.heading,
-        fontSize: 30,
-        fontStyle: 'bold',
-        color: css(color),
-        fixedWidth: 300,
-        align: 'center',
-        backgroundColor: css(palette.panel),
-      })
-      .setOrigin(0.5)
-      .setPadding(0, 14)
-      .setInteractive({ useHandCursor: true });
+    this.add.text(x, STATS_Y + 14, value, textStyle.number(44, palette.shards)).setOrigin(0.5);
   }
 
   private keepPlaying(): void {
@@ -130,7 +122,7 @@ export class WinScene extends Phaser.Scene {
   private onNewGame(): void {
     if (this.confirmLeft <= 0) {
       this.confirmLeft = CONFIRM_SECONDS;
-      this.newGameText.setText('CLICK AGAIN TO WIPE').setColor(css(palette.warning));
+      this.newGame.setLabel('CLICK AGAIN TO WIPE', palette.warning);
       return;
     }
     resetProgress();

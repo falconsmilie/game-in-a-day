@@ -16,9 +16,9 @@ import {
 } from '../rules/upgrades';
 import { game, saveGame } from '../store';
 import { fitScene } from '../view/display';
-import { branchColors, css, fonts, palette } from '../view/palette';
+import { branchColors, css, palette } from '../view/palette';
 import { GLOW_SIZE, SPRITE_SCALE, TEX } from '../view/textures';
-import { addBackdrop } from '../view/ui';
+import { addBackdrop, addButton, addTopStrip, textStyle } from '../view/ui';
 
 const NODE_RADIUS = 26;
 const CAPSTONE_RADIUS = 36;
@@ -36,6 +36,13 @@ const RUNNER_POOL = 8;
 const RUNNER_SECONDS = 0.22;
 /** The bank closes this share of the gap to its real value each second. */
 const BANK_COUNT_RATE = 9;
+/** The name of each branch, set in the corner of the screen its nodes grow toward. */
+const BRANCH_LABELS: readonly [string, number, number, number][] = [
+  ['FORCE', 150, 118, branchColors.force],
+  ['REACH', 1130, 118, branchColors.reach],
+  ['FORTUNE', 170, 500, branchColors.fortune],
+  ['TIME', 1170, 400, branchColors.time],
+];
 
 const DEPTH = { links: 0, runner: 0.5, glow: 1, node: 2, label: 3, pips: 3, ui: 5, tooltip: 10 };
 
@@ -104,7 +111,7 @@ export class TreeScene extends Phaser.Scene {
   }
 
   create(): void {
-    const { width, height } = balance.field;
+    const { width } = balance.field;
     this.nodes = [];
     this.hovered = null;
     this.held = null;
@@ -114,40 +121,31 @@ export class TreeScene extends Phaser.Scene {
     this.input.setDefaultCursor('default');
     addBackdrop(this);
 
-    this.add.rectangle(0, 0, width, TOP_STRIP, palette.hudStrip, 1).setOrigin(0);
+    addTopStrip(this, TOP_STRIP);
     this.add.image(40, TOP_STRIP / 2, TEX.shard).setScale(1.7 * SPRITE_SCALE);
     this.bankText = this.add
-      .text(66, TOP_STRIP / 2, '0', {
-        fontFamily: fonts.numbers,
-        fontSize: 40,
-        fontStyle: 'bold',
-        color: css(palette.shards),
-      })
+      .text(66, TOP_STRIP / 2, '0', textStyle.number(40, palette.shards))
       .setOrigin(0, 0.5);
+    this.add.text(width / 2, 30, 'UPGRADES', textStyle.heading(32, palette.uiText)).setOrigin(0.5);
     this.add
-      .text(width / 2, TOP_STRIP / 2, 'UPGRADES', {
-        fontFamily: fonts.heading,
-        fontSize: 30,
-        fontStyle: 'bold',
-        color: css(palette.uiText),
-      })
-      .setOrigin(0.5);
+      .text(width / 2, 59, 'Click a node to buy a level. Hold to keep buying.', textStyle.body(16))
+      .setOrigin(0.5)
+      .setAlpha(0.7);
     this.coreText = this.add
-      .text(width - 24, TOP_STRIP / 2 - 12, '', {
-        fontFamily: fonts.heading,
-        fontSize: 20,
-        color: css(palette.gold),
-      })
+      .text(width - 24, TOP_STRIP / 2 - 12, '', textStyle.label(20, palette.gold))
       .setOrigin(1, 0.5);
     this.mutedText = this.add
-      .text(width - 24, TOP_STRIP / 2 + 14, 'MUTED (M)', {
-        fontFamily: fonts.heading,
-        fontSize: 16,
-        color: css(palette.uiText),
-      })
+      .text(width - 24, TOP_STRIP / 2 + 14, 'MUTED (M)', textStyle.label(16))
       .setOrigin(1, 0.5)
       .setAlpha(0.6)
       .setVisible(game.settings.muted);
+
+    for (const [name, x, y, color] of BRANCH_LABELS) {
+      this.add
+        .text(x, y, name, { ...textStyle.heading(20, color), letterSpacing: 4 })
+        .setOrigin(0.5)
+        .setAlpha(0.65);
+    }
 
     this.links = this.add.graphics().setDepth(DEPTH.links);
     this.pips = this.add.graphics().setDepth(DEPTH.pips);
@@ -163,15 +161,6 @@ export class TreeScene extends Phaser.Scene {
           .setVisible(false),
       );
     }
-
-    this.add
-      .text(24, height - 22, 'Click a node to buy a level. Hold to keep buying.', {
-        fontFamily: fonts.heading,
-        fontSize: 16,
-        color: css(palette.uiText),
-      })
-      .setOrigin(0, 0.5)
-      .setAlpha(0.7);
 
     this.createGoAgain();
     this.createTooltip();
@@ -335,30 +324,20 @@ export class TreeScene extends Phaser.Scene {
       .setDepth(DEPTH.node)
       .setInteractive({ useHandCursor: true });
     const glyph = this.add
-      .text(def.x, def.y, def.glyph, {
-        fontFamily: fonts.heading,
-        fontSize: radius > NODE_RADIUS ? 30 : 22,
-        fontStyle: 'bold',
-        color: css(palette.uiText),
-      })
+      .text(
+        def.x,
+        def.y,
+        def.glyph,
+        textStyle.heading(radius > NODE_RADIUS ? 30 : 22, palette.uiText),
+      )
       .setOrigin(0.5)
       .setDepth(DEPTH.label);
     const name = this.add
-      .text(def.x, def.y + radius + 26, def.name, {
-        fontFamily: fonts.heading,
-        fontSize: 18,
-        color: css(palette.uiText),
-      })
+      .text(def.x, def.y + radius + 26, def.name, textStyle.label(18))
       .setOrigin(0.5)
       .setDepth(DEPTH.label);
     const sub = this.add
-      .text(def.x, def.y + radius + 38, '', {
-        fontFamily: fonts.numbers,
-        fontSize: 15,
-        fontStyle: 'bold',
-        align: 'center',
-        color: css(palette.uiText),
-      })
+      .text(def.x, def.y + radius + 38, '', { ...textStyle.number(15), align: 'center' })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.label);
 
@@ -404,25 +383,26 @@ export class TreeScene extends Phaser.Scene {
         circle.setFillStyle(palette.background, 1).setStrokeStyle(2, palette.locked, 0.6);
         glyph.setAlpha(0.45);
         name.setAlpha(0.65);
-        sub.setColor(css(palette.lockedText)).setAlpha(1);
+        // A requirement is words, so it takes the label font; a cost takes the number font.
+        sub.setStyle(textStyle.label(15, palette.lockedText)).setAlpha(1);
         break;
       case 'available':
         circle.setFillStyle(palette.panel, 1).setStrokeStyle(2, color, 0.7);
         glyph.setAlpha(0.9);
         name.setAlpha(1);
-        sub.setColor(css(palette.uiText)).setAlpha(0.9);
+        sub.setStyle(textStyle.number(15, palette.uiText)).setAlpha(0.9);
         break;
       case 'affordable':
         circle.setFillStyle(palette.panel, 1).setStrokeStyle(4, color, 1);
         glyph.setAlpha(1);
         name.setAlpha(1);
-        sub.setColor(css(palette.shards)).setAlpha(1);
+        sub.setStyle(textStyle.number(15, palette.shards)).setAlpha(1);
         break;
       case 'maxed':
         circle.setFillStyle(color, 0.35).setStrokeStyle(3, palette.gold, 1);
         glyph.setAlpha(1);
         name.setAlpha(1);
-        sub.setColor(css(palette.gold)).setAlpha(1);
+        sub.setStyle(textStyle.number(15, palette.gold)).setAlpha(1);
         break;
     }
   }
@@ -475,43 +455,22 @@ export class TreeScene extends Phaser.Scene {
 
   private createGoAgain(): void {
     const { width, height } = balance.field;
-    const x = width - 140;
-    const y = height - 54;
-    const button = this.add
-      .rectangle(x, y, 220, 60, palette.panel, 1)
-      .setRounded(12)
-      .setStrokeStyle(3, palette.accent, 1)
-      .setDepth(DEPTH.ui)
-      .setInteractive({ useHandCursor: true });
-    this.add
-      .text(x, y - 7, 'GO AGAIN', {
-        fontFamily: fonts.heading,
-        fontSize: 28,
-        fontStyle: 'bold',
-        color: css(palette.accent),
-      })
-      .setOrigin(0.5)
-      .setDepth(DEPTH.ui);
-    this.add
-      .text(x, y + 17, 'SPACE or ENTER', {
-        fontFamily: fonts.heading,
-        fontSize: 13,
-        color: css(palette.uiText),
-      })
-      .setOrigin(0.5)
-      .setAlpha(0.6)
-      .setDepth(DEPTH.ui);
-    button.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, this.goAgain, this);
+    addButton(this, width - 140, height - 54, 'GO AGAIN', {
+      width: 220,
+      height: 64,
+      fontSize: 30,
+      hint: 'SPACE or ENTER',
+      primary: true,
+      depth: DEPTH.ui,
+      onClick: () => this.goAgain(),
+    });
   }
 
   private createTooltip(): void {
     const line = (size: number, color: number, bold: boolean) =>
       this.add
         .text(0, 0, '', {
-          fontFamily: fonts.heading,
-          fontSize: size,
-          fontStyle: bold ? 'bold' : 'normal',
-          color: css(color),
+          ...(bold ? textStyle.heading(size, color) : textStyle.body(size, color)),
           wordWrap: { width: TOOLTIP_WIDTH - TOOLTIP_PAD * 2 },
         })
         .setDepth(DEPTH.tooltip)
@@ -519,6 +478,7 @@ export class TreeScene extends Phaser.Scene {
     this.tipBox = this.add
       .rectangle(0, 0, TOOLTIP_WIDTH, 100, palette.hudStrip, 0.97)
       .setOrigin(0)
+      .setRounded(10)
       .setStrokeStyle(2, palette.accent, 0.8)
       .setDepth(DEPTH.tooltip)
       .setVisible(false);

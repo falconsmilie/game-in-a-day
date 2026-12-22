@@ -71,7 +71,12 @@ export class RunScene extends Phaser.Scene {
     const hudLayer = this.add.layer();
     world.add(addBackdrop(this, BACKDROP_OVERSCAN));
     this.field = new FieldView(this, world);
-    this.hud = new Hud(this, hudLayer);
+    this.hud = new Hud(this, hudLayer, {
+      onMute: () => {
+        toggleMuted();
+      },
+      onPause: () => this.pauseRun(),
+    });
     this.cameras.main.ignore(hudLayer);
     // A camera is sized in canvas pixels, which is what this.scale holds.
     this.cameras.add(0, 0, this.scale.width, this.scale.height).ignore(world);
@@ -80,7 +85,8 @@ export class RunScene extends Phaser.Scene {
     // It is on the playfield camera only, so the HUD numbers stay crisp.
     this.bloom = null;
     if (this.renderer.type === Phaser.WEBGL) {
-      // One blur step at the lowest quality. Every step is two more passes over the whole
+      // One blur step at the highest quality: many samples close together give a smooth
+      // glow in a single step. Every further step is two more passes over the whole
       // canvas, and at the largest render scale that canvas is 2560x1440.
       this.bloom = Phaser.Actions.AddEffectBloom(this.cameras.main, {
         blurQuality: 2,

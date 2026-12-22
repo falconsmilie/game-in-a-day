@@ -31,7 +31,14 @@ export const TEX = {
   beam: 'beam',
   /** Dark space with faint stars, the size of the whole layout. Drawn at 1x, not TEXTURE_SCALE. */
   backdrop: 'backdrop',
+  /** HUD button icons. White, so the HUD can tint them. */
+  iconSound: 'icon-sound',
+  iconMuted: 'icon-muted',
+  iconPause: 'icon-pause',
 } as const;
+
+/** Width and height of an icon texture, in game pixels. */
+export const ICON_SIZE = 28;
 
 /** Jagged lines of light for Chain Lightning arcs, stretched from the cursor to the target. */
 export const BOLT_VARIANTS = 3;
@@ -351,6 +358,50 @@ function drawBackdrop(scene: Phaser.Scene): void {
   g.destroy();
 }
 
+/** The body of a loudspeaker, shared by the sound and muted icons. */
+function drawSpeaker(g: Phaser.GameObjects.Graphics): void {
+  g.fillStyle(0xffffff, 1);
+  g.fillPoints(
+    [
+      new Phaser.Math.Vector2(4, 11),
+      new Phaser.Math.Vector2(9, 11),
+      new Phaser.Math.Vector2(15, 6),
+      new Phaser.Math.Vector2(15, 22),
+      new Phaser.Math.Vector2(9, 17),
+      new Phaser.Math.Vector2(4, 17),
+    ],
+    true,
+  );
+}
+
+function drawIcons(scene: Phaser.Scene): void {
+  // Sound on: the speaker and two waves.
+  let g = pen(scene);
+  drawSpeaker(g);
+  g.lineStyle(2, 0xffffff, 1);
+  for (const radius of [4.5, 8.5]) {
+    g.beginPath();
+    g.arc(16, 14, radius, -Math.PI / 4, Math.PI / 4);
+    g.strokePath();
+  }
+  bake(g, TEX.iconSound, ICON_SIZE, ICON_SIZE);
+
+  // Muted: the speaker and a cross.
+  g = pen(scene);
+  drawSpeaker(g);
+  g.lineStyle(2.2, 0xffffff, 1);
+  g.lineBetween(18.5, 10, 25.5, 18);
+  g.lineBetween(25.5, 10, 18.5, 18);
+  bake(g, TEX.iconMuted, ICON_SIZE, ICON_SIZE);
+
+  // Pause: two bars.
+  g = pen(scene);
+  g.fillStyle(0xffffff, 1);
+  g.fillRoundedRect(7.5, 6, 5, 16, 1.5);
+  g.fillRoundedRect(15.5, 6, 5, 16, 1.5);
+  bake(g, TEX.iconPause, ICON_SIZE, ICON_SIZE);
+}
+
 /** Draws every texture the game uses. Called once, from the Boot scene. */
 export function generateTextures(scene: Phaser.Scene): void {
   drawCrystals(scene);
@@ -361,4 +412,5 @@ export function generateTextures(scene: Phaser.Scene): void {
   drawBolts(scene);
   drawCoreCracks(scene);
   drawBackdrop(scene);
+  drawIcons(scene);
 }

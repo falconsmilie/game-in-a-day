@@ -3,7 +3,8 @@ import { toggleMuted } from '../audio/sfx';
 import { balance } from '../rules/balance';
 import { game, resetProgress, saveGame } from '../store';
 import { fitScene, updateRenderScale } from '../view/display';
-import { css, fonts, palette } from '../view/palette';
+import { palette } from '../view/palette';
+import { addButton, addPanel, type Button, textStyle, withGlow } from '../view/ui';
 
 export interface PauseData {
   /** The scene that opened the overlay and is paused under it. */
@@ -12,6 +13,7 @@ export interface PauseData {
 
 const PANEL_WIDTH = 460;
 const ROW_HEIGHT = 58;
+const ROWS = 5;
 /** "Reset progress" asks again, and the second click has to come within this long. */
 const CONFIRM_SECONDS = 4;
 
@@ -22,10 +24,10 @@ const CONFIRM_SECONDS = 4;
 export class PauseScene extends Phaser.Scene {
   private from = 'Run';
   // Assigned in create(), which Phaser always runs before update().
-  private soundRow!: Phaser.GameObjects.Text;
-  private qualityRow!: Phaser.GameObjects.Text;
-  private shakeRow!: Phaser.GameObjects.Text;
-  private resetRow!: Phaser.GameObjects.Text;
+  private soundRow!: Button;
+  private qualityRow!: Button;
+  private shakeRow!: Button;
+  private resetRow!: Button;
   private confirmLeft = 0;
 
   constructor() {
@@ -38,30 +40,31 @@ export class PauseScene extends Phaser.Scene {
     this.confirmLeft = 0;
     this.input.setDefaultCursor('default');
 
-    this.add.rectangle(0, 0, width, height, 0x000000, 0.6).setOrigin(0);
-    const rows = 5;
-    const panelHeight = 110 + rows * ROW_HEIGHT;
+    this.add.rectangle(0, 0, width, height, 0x000000, 0.62).setOrigin(0);
+    const panelHeight = 110 + ROWS * ROW_HEIGHT;
     const top = (height - panelHeight) / 2;
+    addPanel(this, width / 2, height / 2, PANEL_WIDTH, panelHeight);
     this.add
-      .rectangle(width / 2, height / 2, PANEL_WIDTH, panelHeight, palette.hudStrip, 0.97)
-      .setRounded(18)
-      .setStrokeStyle(2, palette.accent, 0.8);
-    this.add
-      .text(width / 2, top + 48, 'PAUSED', {
-        fontFamily: fonts.heading,
-        fontSize: 40,
-        fontStyle: 'bold',
-        color: css(palette.accent),
-      })
+      .text(width / 2, top + 50, 'PAUSED', withGlow(textStyle.heading(42), palette.accent, 16))
       .setOrigin(0.5);
 
     const rowY = (index: number) => top + 118 + index * ROW_HEIGHT;
-    this.row(rowY(0), 'RESUME  (Esc)', this.resume);
-    this.soundRow = this.row(rowY(1), '', this.toggleSound);
-    this.qualityRow = this.row(rowY(2), '', this.toggleQuality);
-    this.shakeRow = this.row(rowY(3), '', this.toggleShake);
-    this.resetRow = this.row(rowY(4), '', this.onReset);
+    this.row(rowY(0), 'RESUME', () => this.resume(), true);
+    this.soundRow = this.row(rowY(1), '', () => this.toggleSound());
+    this.qualityRow = this.row(rowY(2), '', () => this.toggleQuality());
+    this.shakeRow = this.row(rowY(3), '', () => this.toggleShake());
+    this.resetRow = this.row(rowY(4), '', () => this.onReset());
     this.refresh();
+
+    this.add
+      .text(
+        width / 2,
+        top + panelHeight + 24,
+        'ESC or SPACE to resume      M to mute',
+        textStyle.label(15),
+      )
+      .setOrigin(0.5)
+      .setAlpha(0.6);
 
     const keyboard = this.input.keyboard;
     if (keyboard) {
@@ -80,31 +83,26 @@ export class PauseScene extends Phaser.Scene {
     if (this.confirmLeft <= 0) this.refresh();
   }
 
-  private row(y: number, label: string, onClick: () => void): Phaser.GameObjects.Text {
-    const text = this.add
-      .text(balance.field.width / 2, y, label, {
-        fontFamily: fonts.heading,
-        fontSize: 26,
-        color: css(palette.uiText),
-        fixedWidth: PANEL_WIDTH - 60,
-        align: 'center',
-      })
-      .setOrigin(0.5)
-      .setPadding(0, 10)
-      .setInteractive({ useHandCursor: true });
-    text.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, onClick, this);
-    return text;
+  private row(y: number, label: string, onClick: () => void, primary = false): Button {
+    return addButton(this, balance.field.width / 2, y, label, {
+      width: PANEL_WIDTH - 70,
+      height: ROW_HEIGHT - 12,
+      fontSize: 24,
+      primary,
+      onClick,
+    });
   }
 
   private refresh(): void {
     const settings = game.settings;
     const confirming = this.confirmLeft > 0;
-    this.soundRow.setText(`SOUND: ${settings.muted ? 'OFF' : 'ON'}  (M)`);
-    this.qualityRow.setText(`QUALITY: ${settings.quality === 'low' ? 'LOW' : 'HIGH'}`);
-    this.shakeRow.setText(`SCREEN SHAKE: ${settings.shake ? 'ON' : 'OFF'}`);
-    this.resetRow
-      .setText(confirming ? 'CLICK AGAIN TO WIPE YOUR SAVE' : 'RESET PROGRESS')
-      .setColor(css(confirming ? palette.warning : palette.uiText));
+    this.soundRow.setLabel(`SOUND  ${settings.muted ? 'OFF' : 'ON'}`);
+    this.qualityRow.setLabel(`QUALITY  ${settings.quality === 'low' ? 'LOW' : 'HIGH'}`);
+    this.shakeRow.setLabel(`SCREEN SHAKE  ${settings.shake ? 'ON' : 'OFF'}`);
+    this.resetRow.setLabel(
+      confirming ? 'CLICK AGAIN TO WIPE YOUR SAVE' : 'RESET PROGRESS',
+      confirming ? palette.warning : palette.uiText,
+    );
   }
 
   private resume(): void {

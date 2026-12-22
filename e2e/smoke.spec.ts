@@ -150,6 +150,29 @@ test('endRun ends the run early and Enter also moves on', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('the fonts are self-hosted and loaded before the Title screen is drawn', async ({ page }) => {
+  const errors = watchErrors(page);
+  const requests: string[] = [];
+  page.on('request', (request) => requests.push(request.url()));
+  await page.goto('/?debug=1');
+  await waitForScene(page, 'Title');
+
+  const loaded = await page.evaluate(() =>
+    Array.from(document.fonts)
+      .filter((face) => face.status === 'loaded')
+      .map((face) => `${face.family.replaceAll('"', '')} ${face.weight}`)
+      .sort(),
+  );
+  expect(loaded).toEqual(['JetBrains Mono 700', 'Rajdhani 500', 'Rajdhani 600', 'Rajdhani 700']);
+
+  // Nothing is fetched from anywhere but the game's own host: no font service, no analytics.
+  const origin = new URL(page.url()).origin;
+  expect(requests.length).toBeGreaterThan(0);
+  expect(requests.filter((url) => new URL(url).origin !== origin)).toEqual([]);
+  expect(requests.some((url) => url.endsWith('.woff2'))).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test('the debug hook is absent from a production page without ?debug=1', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/');

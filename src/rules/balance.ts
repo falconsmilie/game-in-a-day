@@ -160,6 +160,13 @@ export const balance = {
     /** The Core explosion plays for this long, slowed to `coreBreakSlowScale`, before the Win screen. */
     coreBreakSeconds: 1.5,
     coreBreakSlowScale: 0.3,
+    /**
+     * Bloom on High quality (SPEC section 7). Pixels brighter than the threshold spread
+     * out by the blur radius, in game pixels, and are added back at this strength.
+     */
+    bloomThreshold: 0.6,
+    bloomBlur: 1.5,
+    bloomStrength: 0.7,
     /** The shatter sound rises one semitone per this many combo, up to the cap. */
     pitchComboStep: 5,
     pitchMaxSemitones: 12,

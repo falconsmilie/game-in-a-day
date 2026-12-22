@@ -193,7 +193,7 @@ Totals: 20 upgrades with 111 levels, plus the capstone.
 
 - **Mood:** dark space with neon crystals. No image assets: every texture is drawn in code at boot.
 - **Crystals:** irregular convex polygons with 5 to 8 vertices and one inner facet line, three shape variants per kind. Each sits on a soft additive glow sprite drawn from a pre-rendered radial gradient.
-- **Bloom:** one camera-level bloom pass, WebGL only, off in Low quality.
+- **Bloom:** one camera-level bloom pass on the playfield (not the HUD strip), WebGL only, off in Low quality. Pixels brighter than 0.6 spread by 1.5 px and are added back at 70%.
 - **Type:** Rajdhani for headings and labels, JetBrains Mono for numbers. Both self-hosted through Fontsource.
 - **Numbers:** compact format. 999 stays "999", 1,234 becomes "1.23k", 1,234,567 becomes "1.23M". Three significant digits, rounded down (1,999 is "1.99k", 12,345 is "12.3k").
 

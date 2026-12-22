@@ -50,6 +50,8 @@ export class RunScene extends Phaser.Scene {
   private shownMuted = false;
   /** Cracks the Core shows so far this run, to tell when it gains one. */
   private coreStage = 0;
+  /** The bloom filters on the playfield camera, or null without WebGL. */
+  private bloom: Phaser.Types.Actions.AddEffectBloomReturn | null = null;
 
   constructor() {
     super('Run');
@@ -73,6 +75,19 @@ export class RunScene extends Phaser.Scene {
     this.cameras.main.ignore(hudLayer);
     // A camera is sized in canvas pixels, which is what this.scale holds.
     this.cameras.add(0, 0, this.scale.width, this.scale.height).ignore(world);
+
+    // Bloom is a filter, and filters need WebGL: on the Canvas fallback there is none.
+    // It is on the playfield camera only, so the HUD numbers stay crisp.
+    this.bloom = null;
+    if (this.renderer.type === Phaser.WEBGL) {
+      // One blur step at the lowest quality. Every step is two more passes over the whole
+      // canvas, and at the largest render scale that canvas is 2560x1440.
+      this.bloom = Phaser.Actions.AddEffectBloom(this.cameras.main, {
+        blurQuality: 2,
+        blurSteps: 1,
+      })[0];
+    }
+    this.applyBloom();
 
     this.field.showAll(this.state);
 
@@ -111,6 +126,35 @@ export class RunScene extends Phaser.Scene {
   /** What is on screen right now that the rules do not know about, for the debug hook. */
   getViewCounts(): { particles: number; damageNumbers: number } {
     return { particles: this.field.particleCount, damageNumbers: this.field.numberCount };
+  }
+
+  /** True while the bloom pass is drawing: WebGL and High quality. */
+  isBloomOn(): boolean {
+    return this.bloom?.parallelFilters.active === true;
+  }
+
+  /**
+   * Sets the bloom from the Quality setting and the feel values. Called every frame: the
+   * pause overlay, a window resize and the tuning panel can each change what it should be.
+   */
+  private applyBloom(): void {
+    const bloom = this.bloom;
+    if (!bloom) return;
+    const on = game.settings.quality !== 'low';
+    if (bloom.parallelFilters.active !== on) bloom.parallelFilters.active = on;
+    if (!on) return;
+    const feel = balance.feel;
+    // The blur is measured in canvas pixels, so it grows with the render scale and the
+    // glow covers the same part of the picture at any window size.
+    const radius = feel.bloomBlur * renderScale();
+    if (bloom.blur.x !== radius) {
+      bloom.blur.x = radius;
+      bloom.blur.y = radius;
+    }
+    if (bloom.threshold.edge1[0] !== feel.bloomThreshold) {
+      bloom.threshold.setEdge(feel.bloomThreshold, 1);
+    }
+    bloom.parallelFilters.blend.amount = feel.bloomStrength;
   }
 
   /** Re-reads the balance table and the upgrade levels into the live run. */
@@ -158,6 +202,7 @@ export class RunScene extends Phaser.Scene {
       this.hud.setMuted(this.shownMuted);
     }
     this.field.lowQuality = game.settings.quality === 'low';
+    this.applyBloom();
 
     if (this.pointerSeen) {
       const toGame = 1 / renderScale();

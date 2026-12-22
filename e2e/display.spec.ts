@@ -50,7 +50,11 @@ async function clickGame(page: Page, x: number, y: number): Promise<void> {
   await page.mouse.click(point.x, point.y);
 }
 
-/** Parks the pointer on a Common crystal and waits for the pulse to shatter it. */
+/**
+ * Parks the pointer on a Common crystal and waits for the pulse to shatter it. That is
+ * 0.8 s of game time; the wait is long because software rendering at this size runs the
+ * game well below full speed.
+ */
 async function shatterACommon(page: Page): Promise<void> {
   const before = await getState(page);
   const target = before.field.find((c) => c.kind === 'common');
@@ -60,7 +64,7 @@ async function shatterACommon(page: Page): Promise<void> {
   await page.waitForFunction(
     (count) => (window.__plinkplinkboom?.getState().shattered ?? 0) > count,
     before.shattered,
-    { timeout: 8_000 },
+    { timeout: 30_000 },
   );
 }
 
@@ -100,6 +104,8 @@ test.describe('in a 1920x1080 window', () => {
     await page.evaluate(() => window.__plinkplinkboom?.setSeed(5));
     await clickGame(page, 640, 300);
     await waitForScene(page, 'Run');
+    // High quality on WebGL has the bloom pass.
+    expect((await getState(page)).bloom).toBe(true);
 
     await page.keyboard.press('Escape');
     await waitForScene(page, 'Pause');
@@ -114,6 +120,8 @@ test.describe('in a 1920x1080 window', () => {
     await page.keyboard.press('Escape');
     await waitForScene(page, 'Run');
     await shatterACommon(page);
+    // Low quality turns the bloom off.
+    expect((await getState(page)).bloom).toBe(false);
 
     await page.keyboard.press('Escape');
     await waitForScene(page, 'Pause');
@@ -122,6 +130,7 @@ test.describe('in a 1920x1080 window', () => {
     await page.keyboard.press('Escape');
     await waitForScene(page, 'Run');
     await shatterACommon(page);
+    expect((await getState(page)).bloom).toBe(true);
     expect(errors).toEqual([]);
   });
 

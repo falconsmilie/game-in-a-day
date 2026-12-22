@@ -33,6 +33,12 @@ export interface DebugState {
   renderer: 'webgl' | 'canvas' | 'other';
   /** Canvas pixels per game pixel. */
   renderScale: number;
+  quality: 'high' | 'low';
+  /** True while the bloom pass is drawing: a run on WebGL at High quality. */
+  bloom: boolean;
+  /** Live particles and damage numbers in the run, to check the SPEC 13 caps. */
+  particles: number;
+  damageNumbers: number;
   /** Where each crystal is, so a test can aim the pointer. */
   field: DebugCrystal[];
 }
@@ -86,7 +92,9 @@ export function installDebugHook(phaser: Phaser.Game): void {
 
   window.__plinkplinkboom = {
     getState() {
-      const state = runScene()?.getRunState();
+      const run = runScene();
+      const state = run?.getRunState();
+      const view = run?.getViewCounts();
       const field: DebugCrystal[] = [];
       if (state) {
         for (let i = 0; i < MAX_CRYSTALS; i++) {
@@ -108,6 +116,10 @@ export function installDebugHook(phaser: Phaser.Game): void {
         ended: state?.ended ?? false,
         renderer: renderer(),
         renderScale: renderScale(),
+        quality: game.settings.quality,
+        bloom: run?.isBloomOn() ?? false,
+        particles: view?.particles ?? 0,
+        damageNumbers: view?.damageNumbers ?? 0,
         field,
       };
     },

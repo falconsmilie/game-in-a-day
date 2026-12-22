@@ -44,6 +44,9 @@ interface Point {
   y: number;
 }
 
+/** Game seconds the scripted pointer plays for. */
+const PLAY_SECONDS = 10;
+
 function isOnCrystal(state: DebugState, point: Point): boolean {
   return state.field.some((c) => Math.hypot(c.x - point.x, c.y - point.y) < 1);
 }
@@ -73,10 +76,14 @@ test('boots, plays 10 seconds with a scripted pointer and earns shards', async (
 
   // The pointer script: sit on the nearest crystal until it shatters, then move on.
   // Dense crystals take 14 pulses, so the script leaves them alone.
+  // The 10 seconds are game time. Headless Chromium draws in software, where the bloom
+  // pass holds the frame rate under 30 and the game then runs slower than the clock, so
+  // the script plays until the run's own timer says 10 seconds have gone by.
   let target: Point = { x: 640, y: 400 };
-  const end = Date.now() + 10_000;
-  while (Date.now() < end) {
+  const giveUp = Date.now() + 45_000;
+  while (Date.now() < giveUp) {
     const state = await getState(page);
+    if (state.timeLeft <= start.timeLeft - PLAY_SECONDS) break;
     if (!isOnCrystal(state, target)) {
       const next = nearestLightCrystal(state, target);
       if (next) {
@@ -92,7 +99,7 @@ test('boots, plays 10 seconds with a scripted pointer and earns shards', async (
   expect(state.scene).toBe('Run');
   expect(state.shattered).toBeGreaterThan(0);
   expect(state.runShards).toBeGreaterThan(0);
-  expect(state.timeLeft).toBeLessThan(40);
+  expect(state.timeLeft).toBeLessThanOrEqual(start.timeLeft - PLAY_SECONDS);
   await page.screenshot({ path: 'artifacts/m2-run.png' });
   expect(errors).toEqual([]);
 });
